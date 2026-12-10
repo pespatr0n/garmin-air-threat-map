@@ -32,7 +32,8 @@ class Model {
     var locNote = "";         // why home is used instead of GPS ("" = by choice / GPS in use)
     var gLatRaw = 0.0, gLonRaw = 0.0, gpsMs = -1;   // last GPS fix of any kind
     var goodLat = 0.0, goodLon = 0.0, goodMs = -1;  // last fix that passed the spoofing checks
-    var gpsWhy = "немає GPS";                       // why the last fix was rejected
+    var gpsWhy = "немає GPS";
+    var pollMs = 0;                       // why the last fix was rejected
 
     // threats, projected relative to (tLat, tLon)
     var threats = null as Array?;
@@ -84,7 +85,12 @@ class Model {
     }
 
     function onPosition(info as Position.Info) as Void {
-        if (info.position == null || info.accuracy == null || info.accuracy < Position.QUALITY_POOR) { return; }
+        // LAST_KNOWN is accepted too (the simulator's "Set Position" and a just-woken GPS report it);
+        // it still has to pass the Ukraine / jump checks below
+        if (info.position == null || info.accuracy == null || info.accuracy < Position.QUALITY_LAST_KNOWN) { return; }
+        // a last-known fix from long ago must not keep looking fresh just because we keep polling it
+        if (info.accuracy == Position.QUALITY_LAST_KNOWN && info.when != null
+            && Time.now().subtract(info.when).value() > FIX_FRESH_MS / 1000) { return; }
         var d = info.position.toDegrees();
         var la = d[0].toFloat(), lo = d[1].toFloat();
         var now = System.getTimer();
@@ -191,6 +197,12 @@ class Model {
     function q(v as Float) as String { return v.format("%.2f"); }
 
     function tick() as Void {
+        // location events can be sparse (and absent in the simulator): poll every 5 s too
+        if (System.getTimer() - pollMs >= 5000) {
+            pollMs = System.getTimer();
+            var info = Position.getInfo();
+            if (info != null) { onPosition(info); }
+        }
         useLocation();
         var now = System.getTimer();
         if (!busyThreats && now - lastFetchMs >= THREATS_EVERY_MS) {
