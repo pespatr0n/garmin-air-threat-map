@@ -30,8 +30,8 @@ class Model {
     var stale = false;
     var alertRaions = {} as Dictionary;
     var alertOblasts = {} as Dictionary;
-    var partRaions = {} as Dictionary;   // alert in part of the raion only
-    var partOblasts = {} as Dictionary;
+    var permRaions = {} as Dictionary;   // permanent alert: occupied / front line
+    var permOblasts = {} as Dictionary;
     var meAlert = false;
 
     // borders, projected relative to (gLat, gLon), rings decoded to absolute coords
@@ -147,8 +147,8 @@ class Model {
         stale = (d["stale"] as Number) == 1;
         alertRaions = toSet(d["ar"] as Array);
         alertOblasts = toSet(d["ao"] as Array);
-        partRaions = toSet(d["arp"] as Array?);
-        partOblasts = toSet(d["aop"] as Array?);
+        permRaions = toSet(d["arP"] as Array?);
+        permOblasts = toSet(d["aoP"] as Array?);
         meAlert = d.hasKey("me") && (d["me"] as Number) == 1;
         status = "";
         saveSummary();

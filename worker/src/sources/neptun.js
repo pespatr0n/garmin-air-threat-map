@@ -46,14 +46,16 @@ export function normalizeThreat(t, now = Date.now()) {
 }
 
 /** @returns {import('../model.js').Alerts} */
-// level "red" = alert over the whole area; "yellow" = only part of it (likely hromada-level).
+// level "yellow" = a regular air-raid alert (amber on the official map);
+// level "red" = permanent alert: occupied / front-line areas (Crimea, Luhansk, Bakhmut... since 2022).
+// Verified on the 2026-12-10 overnight recording: every regular alert was yellow.
 export function normalizeAlerts(a) {
-  const pick = (list, partial) => (list || []).filter((x) => (x.level === 'yellow') === partial).map((x) => x.key);
+  const pick = (list, red) => (list || []).filter((x) => (x.level === 'red') === red).map((x) => x.key);
   return {
     oblasts: pick(a?.oblasts, false),
     raions: pick(a?.raions, false),
-    oblastsPartial: pick(a?.oblasts, true),
-    raionsPartial: pick(a?.raions, true),
+    oblastsPermanent: pick(a?.oblasts, true),
+    raionsPermanent: pick(a?.raions, true),
   };
 }
 

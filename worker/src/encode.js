@@ -63,8 +63,8 @@ export function encodeThreats({ groups, alerts, lat, lon, r, serverTime, attribu
   const here = locate(lat, lon);
   const obSet = new Set(alerts.oblasts);
   const raSet = new Set(alerts.raions);
-  const obPart = new Set(alerts.oblastsPartial || []);
-  const raPart = new Set(alerts.raionsPartial || []);
+  const obPerm = new Set(alerts.oblastsPermanent || []);
+  const raPerm = new Set(alerts.raionsPermanent || []);
   const ids = (list, set) => list.filter((o) => set.has(o.key) && intersects(o.bbox, vb)).map((o) => o.id);
   return {
     v: WIRE_VERSION,
@@ -73,12 +73,12 @@ export function encodeThreats({ groups, alerts, lat, lon, r, serverTime, attribu
     src: attribution,
     stale: stale ? 1 : 0,
     // 1 if the request point itself is under alert (its raion or its whole oblast)
-    me: here && (raSet.has(here.raion) || obSet.has(here.oblast)) ? 1 : 0,
+    me: here && (raSet.has(here.raion) || obSet.has(here.oblast) || raPerm.has(here.raion) || obPerm.has(here.oblast)) ? 1 : 0,
     ao: ids(OBLASTS, obSet),
     ar: ids(RAIONS, raSet),
-    // partial alerts (only some hromadas): drawn in amber
-    aop: ids(OBLASTS, obPart),
-    arp: ids(RAIONS, raPart),
+    // permanent alerts (occupied / front line): drawn darker, separately from regular ones
+    aoP: ids(OBLASTS, obPerm),
+    arP: ids(RAIONS, raPerm),
     g: items,
   };
 }

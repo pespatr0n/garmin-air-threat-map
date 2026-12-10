@@ -153,8 +153,8 @@ test('each geo layer stays under the Connect IQ response limit everywhere', () =
   }
 });
 
-test('alert levels: red is full, yellow is partial', () => {
+test('alert levels: yellow is a regular alert, red is permanent (occupied / front line)', () => {
   const a = normalizeAlerts({ raions: [{ key: 'a', level: 'red' }, { key: 'b', level: 'yellow' }], oblasts: [] });
-  assert.deepEqual(a.raions, ['a']);
-  assert.deepEqual(a.raionsPartial, ['b']);
+  assert.deepEqual(a.raions, ['b']);
+  assert.deepEqual(a.raionsPermanent, ['a']);
 });
