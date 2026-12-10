@@ -27,17 +27,9 @@ class MapView extends WatchUi.View {
         cy = h / 2;
         R = cx - 26;
         // scalable fonts: system XTINY is ~30 px on the 454 px AMOLED, too big for map labels
-        fLabel = font(h * 4 / 100);
-        fSmall = font(h * 4 / 100);
-        fHead = font(h * 55 / 1000);
-    }
-
-    private function font(px as Number) {
-        if (Graphics has :getVectorFont) {
-            var f = Graphics.getVectorFont({ :face => ["RobotoCondensedRegular", "RobotoRegular"], :size => px });
-            if (f != null) { return f; }
-        }
-        return Graphics.FONT_XTINY;
+        fLabel = Icons.font(h * 4 / 100);
+        fSmall = Icons.font(h * 4 / 100);
+        fHead = Icons.font(h * 55 / 1000);
     }
 
     function onShow() as Void {
@@ -177,59 +169,14 @@ class MapView extends WatchUi.View {
 
     // ---------- targets ----------
     private function drawTarget(dc as Dc, t as Array, s as Float) as Void {
-        var k = t[0] as Number;
-        var f = t[5] as Number;
         var x = cx + ((t[1] as Float) * s).toNumber();
         var y = cy - ((t[2] as Float) * s).toNumber();
         if (!onScreen(x, y, -4)) { return; }
-        var weak = (f & Kinds.FLAG_WEAK) != 0;
-        var col = weak ? 0x777777 : Kinds.color(k);
-        var sz = Kinds.size(k);
-        var hd = t[3] as Number;
-        dc.setColor(col, Graphics.COLOR_TRANSPARENT);
-
-        if ((f & Kinds.FLAG_AREA) != 0) {
-            dc.drawCircle(x, y, sz + 4); // only the region is known
-        } else if (hd < 0) {
-            if (weak) { dc.drawCircle(x, y, sz - 2); } else { dc.fillCircle(x, y, sz - 2); }
-        } else {
-            var a = Math.toRadians(hd);
-            var sn = Math.sin(a), cs = Math.cos(a);
-            // arrow: tip, left wing, notch, right wing — rotated by heading (screen y is down)
-            var p = [[0, -sz * 1.3], [-sz * 0.9, sz], [0, sz * 0.45], [sz * 0.9, sz]];
-            var pts = [];
-            for (var i = 0; i < 4; i++) {
-                var px = p[i][0], py = p[i][1];
-                pts.add([x + (px * cs - py * sn).toNumber(), y + (px * sn + py * cs).toNumber()]);
-            }
-            if (weak) {
-                for (var i = 0; i < 4; i++) {
-                    var b = pts[(i + 1) % 4];
-                    dc.drawLine(pts[i][0], pts[i][1], b[0], b[1]);
-                }
-            } else {
-                dc.fillPolygon(pts);
-                // short course line ahead of the target
-                dc.drawLine(x, y, x + (sn * sz * 3).toNumber(), y - (cs * sz * 3).toNumber());
-            }
-        }
-        var n = t[4] as Number;
-        if (n > 1) {
-            dc.drawText(x + sz + 2, y - sz - 8, fSmall, "×" + n, Graphics.TEXT_JUSTIFY_LEFT);
-        }
-        if ((t[7] as Boolean) && !weak) {
-            dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
-            dc.drawCircle(x, y, sz + 5);
-        }
+        Icons.target(dc, x, y, t[0] as Number, t[3] as Number, t[5] as Number, t[4] as Number, t[7] as Boolean, fSmall);
     }
 
     private function drawMe(dc as Dc) as Void {
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(cx, cy, 5);
-        dc.setColor(m.hasFix ? 0x0099FF : 0x666666, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(2);
-        dc.drawCircle(cx, cy, 8);
-        dc.setPenWidth(1);
+        Icons.user(dc, cx, cy, m.hasFix);
     }
 
     // ---------- text ----------
