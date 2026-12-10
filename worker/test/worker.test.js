@@ -139,3 +139,16 @@ test('every fill ring sent to the watch has ≤ 64 points', () => {
   const big = Array.from({ length: 400 }, (_, i) => [Math.round(1000 * Math.cos(i / 63.66)), Math.round(1000 * Math.sin(i / 63.66))]).flat();
   assert.ok(limitPoints(big, 64).length / 2 <= 64);
 });
+
+test('each geo layer stays under the Connect IQ response limit everywhere', () => {
+  for (let lat = 44.5; lat <= 52.5; lat += 1) {
+    for (let lon = 22.5; lon <= 40.5; lon += 1.5) {
+      for (const r of [25, 50, 100, 200]) {
+        for (const layer of ['ob', 'ra']) {
+          const size = JSON.stringify(encodeGeo({ lat, lon, r, layer })).length;
+          assert.ok(size < 15000, `${layer} ${lat},${lon} r=${r}: ${size} B`);
+        }
+      }
+    }
+  }
+});

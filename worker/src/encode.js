@@ -177,7 +177,7 @@ export function limitPoints(flat, max, tol = 2) {
 export const FILL_MAX_POINTS = 64;
 
 /** → [strokeRings, fillRings]; fillRings is [] when the stroke rings are already fillable. */
-function projectRings(item, P, tol, half, fillOnly = false) {
+function projectRings(item, P, tol, half, fillOnly = false, fillMax = FILL_MAX_POINTS) {
   const rings = [];
   const fills = [];
   let needFill = false;
@@ -186,7 +186,7 @@ function projectRings(item, P, tol, half, fillOnly = false) {
     for (let i = 0; i < ring.length; i += 2) flat.push(...P(ring[i] / 1e4, ring[i + 1] / 1e4));
     const s = clipSquare(simplify(flat, tol), half);
     if (s.length < 6) continue;
-    const f = limitPoints(s, FILL_MAX_POINTS);
+    const f = limitPoints(s, fillMax);
     if (fillOnly) {
       rings.push(deltaEncode(f)); // thin dim raion lines: the fill outline is detailed enough
       continue;
@@ -205,25 +205,28 @@ function projectRings(item, P, tol, half, fillOnly = false) {
  * fillRings (≤ 64 points each) are present only when a stroke ring is longer than that.
  * c item: [name, x, y]
  * @param {number} px  screen diameter in pixels, used to pick simplification tolerance
+ * @param {'all'|'ob'|'ra'} layer  the watch fetches 'ob' and 'ra' separately to stay under the response limit
  */
-export function encodeGeo({ lat, lon, r, px = 454, raions = true }) {
+export function encodeGeo({ lat, lon, r, px = 454, raions = true, layer = 'all' }) {
   const P = projector(lat, lon);
   const vb = viewBox(lat, lon, r * 1.3);
   const half = Math.round((r * 1.3) / UNIT_KM);
   const kmPerPx = (2 * r) / px;
   const tol = Math.max(1, ((r > 100 ? 2.5 : 1.5) * kmPerPx) / UNIT_KM); // ~1.5 px, coarser for wide views
-  const pick = (list, fillOnly) =>
+  // wide views: raions are only filled (never stroked), so they can be much coarser
+  const raFillMax = r > 100 ? 18 : FILL_MAX_POINTS;
+  const pick = (list, fillOnly, fillMax) =>
     list
       .filter((o) => intersects(o.bbox, vb))
-      .map((o) => [o.id, ...projectRings(o, P, tol, half, fillOnly)])
+      .map((o) => [o.id, ...projectRings(o, P, tol, half, fillOnly, fillMax)])
       .filter((x) => x[1].length > 0);
   return {
     v: WIRE_VERSION,
     r,
     lat: Math.round(lat * 1e4),
     lon: Math.round(lon * 1e4),
-    ob: pick(OBLASTS, false),
-    ra: raions ? pick(RAIONS, true) : [],
+    ob: layer === 'ra' ? [] : pick(OBLASTS, false, FILL_MAX_POINTS),
+    ra: raions && layer !== 'ob' ? pick(RAIONS, true, raFillMax) : [],
     c: CITIES.filter(([, a, o]) => a >= vb[0] && a <= vb[2] && o >= vb[1] && o <= vb[3]).map(([n, a, o]) => [n, ...P(a / 1e4, o / 1e4)]),
   };
 }

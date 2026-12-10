@@ -95,8 +95,10 @@ class MapView extends WatchUi.View {
 
         // raion borders (thin, dim) then oblast borders
         dc.setPenWidth(1);
-        dc.setColor(0x2A2A2A, Graphics.COLOR_TRANSPARENT);
-        strokeAll(dc, m.raions, ox, oy, s);
+        if (m.gR <= 100) {  // wide views: raions only filled, lines would be clutter
+            dc.setColor(0x2A2A2A, Graphics.COLOR_TRANSPARENT);
+            strokeAll(dc, m.raions, ox, oy, s);
+        }
         dc.setPenWidth(2);
         dc.setColor(0x6A6A6A, Graphics.COLOR_TRANSPARENT);
         strokeAll(dc, m.oblasts, ox, oy, s);
@@ -272,11 +274,10 @@ class MapView extends WatchUi.View {
     }
 
     private function drawFooter(dc as Dc) as Void {
-        var y = h * 84 / 100;
+        var y = h * 875 / 1000;
         if (!m.status.equals("")) {
             dc.setColor(0xFF6666, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, y, fSmall, m.status, Graphics.TEXT_JUSTIFY_CENTER);
-            y += h * 45 / 1000;
+            dc.drawText(cx, y - h * 45 / 1000, fSmall, m.status, Graphics.TEXT_JUSTIFY_CENTER);
         }
         var age = m.dataAgeS();
         if (age >= 0) {

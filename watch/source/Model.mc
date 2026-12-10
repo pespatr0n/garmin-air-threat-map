@@ -150,32 +150,47 @@ class Model {
         saveSummary();
     }
 
+    // Borders come in two requests (oblasts, then raions) to stay under the response size limit.
     function fetchGeo() as Void {
         busyGeo = true;
         gLatPending = q(lat).toFloat();
         gLonPending = q(lon).toFloat();
         gRPending = radius();
-        var params = { "lat" => q(lat), "lon" => q(lon), "r" => gRPending, "px" => System.getDeviceSettings().screenWidth };
-        if (gRPending > 100) { params["raions"] = "0"; }
-        Communications.makeWebRequest(baseUrl() + "/v1/geo", params,
-            { :method => Communications.HTTP_REQUEST_METHOD_GET, :headers => headers(),
-              :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON },
-            method(:onGeo));
+        geoRequest("ob", method(:onGeoOb));
     }
 
-    function onGeo(code as Number, data as Dictionary or String or Null) as Void {
-        busyGeo = false;
+    private function geoRequest(layer as String, cb as Method) as Void {
+        Communications.makeWebRequest(baseUrl() + "/v1/geo",
+            { "lat" => gLatPending.format("%.2f"), "lon" => gLonPending.format("%.2f"), "r" => gRPending,
+              "px" => System.getDeviceSettings().screenWidth, "layer" => layer },
+            { :method => Communications.HTTP_REQUEST_METHOD_GET, :headers => headers(),
+              :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON },
+            cb);
+    }
+
+    function onGeoOb(code as Number, data as Dictionary or String or Null) as Void {
         if (code != 200 || !(data instanceof Dictionary)) {
+            busyGeo = false;
             status = errorText(code);
             return;
         }
         var d = data as Dictionary;
         oblasts = decode(d["ob"] as Array);
-        raions = decode(d["ra"] as Array);
         cities = d["c"] as Array;
+        raions = null;
         gLat = gLatPending;
         gLon = gLonPending;
         gR = gRPending;
+        geoRequest("ra", method(:onGeoRa));
+    }
+
+    function onGeoRa(code as Number, data as Dictionary or String or Null) as Void {
+        busyGeo = false;
+        if (code != 200 || !(data instanceof Dictionary)) {
+            status = errorText(code);
+            return;
+        }
+        raions = decode((data as Dictionary)["ra"] as Array);
     }
 
     // [id, [deltaRing...], [deltaFillRing...]] → [id, [absRing...], [absFillRing...]]

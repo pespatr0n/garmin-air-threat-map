@@ -106,7 +106,7 @@ export default {
     try {
       if (url.pathname === '/v1/threats') return json(await threats(p, env), 200, { 'cache-control': 'no-store' });
       if (url.pathname === '/v1/geo')
-        return json(encodeGeo({ ...p, raions: url.searchParams.get('raions') !== '0' }), 200, {
+        return json(encodeGeo({ ...p, raions: url.searchParams.get('raions') !== '0', layer: url.searchParams.get('layer') || 'all' }), 200, {
           'cache-control': 'public, max-age=86400',
         });
     } catch (e) {
