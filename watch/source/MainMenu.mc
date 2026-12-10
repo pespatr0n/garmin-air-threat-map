@@ -28,8 +28,8 @@ module MainMenu {
     }
 
     function modeHint(m as Model) as String {
-        if (m.locMode == m.LOC_GPS) { return "GPS завжди"; }
-        if (m.locMode == m.LOC_HOME) { return "Дім завжди"; }
+        if (m.locMode == LocFilter.GPS) { return "GPS завжди"; }
+        if (m.locMode == LocFilter.HOME) { return "Дім завжди"; }
         return "Авто: GPS, якщо справжній";
     }
 }

@@ -1,0 +1,43 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <strings>
+        <string id="AppName">Загрози (біг)</string>
+        <string id="LocModeTitle">Локація</string>
+        <string id="LocAuto">Авто: GPS, якщо справжній</string>
+        <string id="LocGps">GPS завжди</string>
+        <string id="LocHome">Дім завжди</string>
+        <string id="HomeLatTitle">Дім: широта</string>
+        <string id="HomeLonTitle">Дім: довгота</string>
+        <string id="AlertKmTitle">Вібрація, якщо ціль летить до вас ближче, км</string>
+    </strings>
+
+    <drawables>
+        <bitmap id="LauncherIcon" filename="drawables/launcher_icon.png"/>
+    </drawables>
+
+    <properties>
+        <property id="locMode" type="number">0</property>
+        <property id="homeLat" type="float">50.45</property>
+        <property id="homeLon" type="float">30.523</property>
+        <property id="alertKm" type="number">30</property>
+    </properties>
+
+    <settings>
+        <setting propertyKey="@Properties.locMode" title="@Strings.LocModeTitle">
+            <settingConfig type="list">
+                <listEntry value="0">@Strings.LocAuto</listEntry>
+                <listEntry value="1">@Strings.LocGps</listEntry>
+                <listEntry value="2">@Strings.LocHome</listEntry>
+            </settingConfig>
+        </setting>
+        <setting propertyKey="@Properties.homeLat" title="@Strings.HomeLatTitle">
+            <settingConfig type="numeric"/>
+        </setting>
+        <setting propertyKey="@Properties.homeLon" title="@Strings.HomeLonTitle">
+            <settingConfig type="numeric"/>
+        </setting>
+        <setting propertyKey="@Properties.alertKm" title="@Strings.AlertKmTitle">
+            <settingConfig type="numeric" min="5" max="100"/>
+        </setting>
+    </settings>
+</resources>

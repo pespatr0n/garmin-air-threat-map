@@ -1,0 +1,205 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Zaiats Andrii
+//
+// Running screen: a small radar around you (no borders: 128 KB limit), nearest target, alert,
+// data age. Vibrates when a target is flying at you within alertKm, or an alert starts here.
+import Toybox.Activity;
+import Toybox.Application.Properties;
+import Toybox.Application.Storage;
+import Toybox.Attention;
+import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.Math;
+import Toybox.System;
+import Toybox.Time;
+import Toybox.WatchUi;
+
+class FieldView extends WatchUi.DataField {
+    var loc = new LocFilter();
+    var home = ["Дім", 50.45, 30.523] as Array;
+    var mode = LocFilter.AUTO;
+    var alertKm = 30;
+
+    // last snapshot from the background
+    var g = null as Array?;
+    var tLat = 0.0, tLon = 0.0;
+    var recvT = 0;            // Time.now().value() when received
+    var src = "";
+    var hereAlert = false;
+    var err = 0;
+
+    var ts = [] as Array;     // projected targets, refreshed in compute()
+    var near = null as Array?;
+    var danger = false;       // something is flying at you within alertKm
+    var lastVibeMs = -1000000;
+    var wasDanger = false, wasHere = false;
+    var savedLat = 0.0, savedLon = 0.0;
+
+    var fBig, fSmall;
+
+    function initialize() {
+        DataField.initialize();
+        var m = Properties.getValue("locMode");
+        if (m instanceof Number) { mode = m; }
+        var la = Properties.getValue("homeLat"), lo = Properties.getValue("homeLon");
+        if (la != null && lo != null) { home = ["Дім", la.toFloat(), lo.toFloat()]; }
+        var a = Properties.getValue("alertKm");
+        if (a instanceof Number) { alertKm = a; }
+        load();
+    }
+
+    function load() as Void {
+        var d = Storage.getValue("bg");
+        if (d instanceof Dictionary) {
+            g = d["g"] as Array?;
+            tLat = (d["la"] as Numeric).toFloat();
+            tLon = (d["lo"] as Numeric).toFloat();
+            src = d["src"] == null ? "" : d["src"] as String;
+            hereAlert = d["me"] == 1;
+            var t = Storage.getValue("bgT");
+            recvT = t instanceof Number ? t : 0;
+        }
+        var e = Storage.getValue("bgErr");
+        err = e instanceof Number ? e : 0;
+    }
+
+    function onLayout(dc as Graphics.Dc) as Void {
+        var h = dc.getHeight();
+        var big = h >= 200;
+        fBig = Icons.font(big ? h * 6 / 100 : h * 30 / 100);
+        fSmall = Icons.font(big ? h * 45 / 1000 : h * 20 / 100);
+    }
+
+    // called about once a second during an activity
+    function compute(info as Activity.Info) as Void {
+        if (info has :currentLocation) {
+            loc.onFix(info.currentLocation, info.currentLocationAccuracy, null);
+        }
+        loc.pick(mode, home);
+        savePos();
+
+        var since = recvT > 0 ? (Time.now().value() - recvT).toFloat() : 0.0;
+        ts = Threats.project(g, tLat, tLon, loc.lat, loc.lon, since);
+        near = Threats.nearest(ts);
+        danger = false;
+        for (var i = 0; i < ts.size(); i++) {
+            var t = ts[i] as Array;
+            if ((t[7] as Boolean) && (t[6] as Float) <= alertKm
+                && ((t[5] as Number) & (Kinds.FLAG_WEAK | Kinds.FLAG_ADVISORY)) == 0) {
+                danger = true;
+            }
+        }
+        // buzz on the rising edge, and again every 3 min while it lasts
+        var now = System.getTimer();
+        if ((danger && (!wasDanger || now - lastVibeMs > 180000)) || (hereAlert && !wasHere)) {
+            buzz(danger);
+            lastVibeMs = now;
+        }
+        wasDanger = danger;
+        wasHere = hereAlert;
+    }
+
+    // the background reads this position; write only when it moved >1 km (flash wear)
+    private function savePos() as Void {
+        if (LocFilter.distKm(loc.lat, loc.lon, savedLat, savedLon) > 1.0) {
+            savedLat = loc.lat;
+            savedLon = loc.lon;
+            Storage.setValue("pos", [Math.round(savedLat * 100) / 100.0, Math.round(savedLon * 100) / 100.0]);
+        }
+    }
+
+    private function buzz(strong as Boolean) as Void {
+        if (!(Attention has :vibrate)) { return; }
+        var p = strong
+            ? [new Attention.VibeProfile(100, 500), new Attention.VibeProfile(0, 200),
+               new Attention.VibeProfile(100, 500), new Attention.VibeProfile(0, 200),
+               new Attention.VibeProfile(100, 500)]
+            : [new Attention.VibeProfile(70, 400), new Attention.VibeProfile(0, 200),
+               new Attention.VibeProfile(70, 400)];
+        Attention.vibrate(p);
+    }
+
+    function onUpdate(dc as Graphics.Dc) as Void {
+        var w = dc.getWidth(), h = dc.getHeight();
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
+        dc.clear();
+        if (h >= 200) {
+            drawRadar(dc, w, h);
+        } else {
+            drawCompact(dc, w, h);
+        }
+    }
+
+    // ---- helpers for text ----
+    private function nearText() as String {
+        if (recvT == 0) { return "Чекаю дані…"; }
+        if (near == null) { return "Поруч цілей немає"; }
+        var t = near as Array;
+        return Kinds.name(t[0] as Number) + " " + (t[6] as Float).toNumber() + " км "
+            + Threats.compass(t[1] as Float, t[2] as Float);
+    }
+
+    private function nearColor() as Number {
+        if (near == null) { return recvT == 0 ? 0x808080 : 0x00CC66; }
+        return ((near as Array)[7] as Boolean) ? Graphics.COLOR_RED : Kinds.color((near as Array)[0] as Number);
+    }
+
+    private function ageText() as String {
+        if (err != 0) { return err == -104 || err == -2 ? "немає зв'язку" : "помилка " + err; }
+        if (recvT == 0) { return "раз на 5 хв"; }
+        var a = Time.now().value() - recvT;
+        return a < 60 ? "щойно" : (a / 60) + " хв тому";
+    }
+
+    // ---- full-screen layout ----
+    private function drawRadar(dc as Graphics.Dc, w as Number, h as Number) as Void {
+        var cx = w / 2, cy = h / 2;
+        var R = (w < h ? w : h) * 36 / 100;
+        // pick the scale that fits the nearest target
+        var rKm = 25;
+        if (near != null) {
+            var d = (near as Array)[6] as Float;
+            rKm = d <= 22 ? 25 : (d <= 45 ? 50 : 100);
+        }
+        var s = R.toFloat() / (rKm * 10);
+
+        if (hereAlert) {
+            dc.setColor(0x3A2A00, Graphics.COLOR_TRANSPARENT);
+            dc.fillCircle(cx, cy, R);
+        }
+        dc.setColor(0x00553A, Graphics.COLOR_TRANSPARENT);
+        dc.drawCircle(cx, cy, R / 2);
+        dc.drawCircle(cx, cy, R);
+        dc.setColor(0x00AA70, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx + R * 7 / 10 - 4, cy + R * 7 / 10 - 4, fSmall, rKm + " км", Graphics.TEXT_JUSTIFY_RIGHT);
+
+        for (var i = 0; i < ts.size(); i++) {
+            var t = ts[i] as Array;
+            var x = cx + ((t[1] as Float) * s).toNumber();
+            var y = cy - ((t[2] as Float) * s).toNumber();
+            if ((x - cx) * (x - cx) + (y - cy) * (y - cy) > (R + 6) * (R + 6)) { continue; }
+            Icons.target(dc, x, y, t[0] as Number, t[3] as Number, t[5] as Number, t[4] as Number,
+                         t[7] as Boolean, fSmall);
+        }
+        Icons.user(dc, cx, cy, loc.fromGps);
+
+        dc.setColor(nearColor(), Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, h * 8 / 100, fBig, nearText(), Graphics.TEXT_JUSTIFY_CENTER);
+        if (hereAlert) {
+            dc.setColor(0xFFAA00, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, h * 8 / 100 + h * 65 / 1000, fSmall, "ТРИВОГА", Graphics.TEXT_JUSTIFY_CENTER);
+        }
+        var foot = ageText() + (loc.fromGps ? "" : " · дім");
+        dc.setColor(err != 0 ? 0xFF9900 : 0x808080, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, h * 86 / 100, fSmall, foot, Graphics.TEXT_JUSTIFY_CENTER);
+    }
+
+    // ---- small field: two lines of text ----
+    private function drawCompact(dc as Graphics.Dc, w as Number, h as Number) as Void {
+        var cx = w / 2;
+        dc.setColor(nearColor(), Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, h * 15 / 100, fBig, nearText(), Graphics.TEXT_JUSTIFY_CENTER);
+        dc.setColor(hereAlert ? 0xFFAA00 : 0x808080, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, h * 58 / 100, fSmall, (hereAlert ? "ТРИВОГА · " : "") + ageText(), Graphics.TEXT_JUSTIFY_CENTER);
+    }
+}

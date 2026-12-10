@@ -15,7 +15,6 @@ import Toybox.Time;
 class Model {
     const RADII = [25, 50, 100, 200] as Array<Number>;
     const THREATS_EVERY_MS = 10000;
-    const MAX_EXTRAPOLATE_S = 600;
 
     var ri = 2;               // index into RADII
     // effective position used for everything (GPS or home, see useLocation)
@@ -23,17 +22,12 @@ class Model {
     var lon = 30.52;
     var hasFix = false;       // true when lat/lon come from GPS
 
-    // location source
-    const LOC_AUTO = 0;       // GPS when it looks real, otherwise home
-    const LOC_GPS = 1;        // always GPS (still home if GPS is outside Ukraine — the server can't serve it)
-    const LOC_HOME = 2;       // always home
-    var locMode = LOC_AUTO;
+    // location source (LocFilter.AUTO / GPS / HOME), see shared/LocFilter.mc
+    var locMode = LocFilter.AUTO;
     var home = ["Київ", 50.45, 30.523] as Array;   // [name, lat, lon]
     var locNote = "";         // why home is used instead of GPS ("" = by choice / GPS in use)
-    var gLatRaw = 0.0, gLonRaw = 0.0, gpsMs = -1;   // last GPS fix of any kind
-    var goodLat = 0.0, goodLon = 0.0, goodMs = -1;  // last fix that passed the spoofing checks
-    var gpsWhy = "немає GPS";
-    var pollMs = 0;                       // why the last fix was rejected
+    var loc = new LocFilter();
+    var pollMs = 0;
 
     // threats, projected relative to (tLat, tLon)
     var threats = null as Array?;
@@ -74,65 +68,18 @@ class Model {
         Position.enableLocationEvents(Position.LOCATION_DISABLE, method(:onPosition));
     }
 
-    // ---- location: GPS with anti-spoofing, fallback to home ----
-    // GPS in Ukraine is often spoofed (fixes in Lima, Moscow, the sea…). A fix is trusted only if it is
-    // inside Ukraine and did not jump faster than an airliner from the previous trusted fix.
-    const MAX_KMH = 1000;
-    const FIX_FRESH_MS = 120000;
-
-    static function inUkraine(la as Float, lo as Float) as Boolean {
-        return la >= 44.3 && la <= 52.4 && lo >= 22.1 && lo <= 40.3;
-    }
-
     function onPosition(info as Position.Info) as Void {
-        // LAST_KNOWN is accepted too (the simulator's "Set Position" and a just-woken GPS report it);
-        // it still has to pass the Ukraine / jump checks below
-        if (info.position == null || info.accuracy == null || info.accuracy < Position.QUALITY_LAST_KNOWN) { return; }
-        // a last-known fix from long ago must not keep looking fresh just because we keep polling it
-        if (info.accuracy == Position.QUALITY_LAST_KNOWN && info.when != null
-            && Time.now().subtract(info.when).value() > FIX_FRESH_MS / 1000) { return; }
-        var d = info.position.toDegrees();
-        var la = d[0].toFloat(), lo = d[1].toFloat();
-        var now = System.getTimer();
-        gLatRaw = la; gLonRaw = lo; gpsMs = now;
-        if (!inUkraine(la, lo)) {
-            gpsWhy = "GPS поза Україною";
-        } else if (goodMs >= 0 && now - goodMs < 600000
-                   && distKm(la, lo, goodLat, goodLon) > MAX_KMH * ((now - goodMs) / 3600000.0) + 2) {
-            gpsWhy = "стрибок GPS";
-        } else {
-            goodLat = la; goodLon = lo; goodMs = now;
-            gpsWhy = "";
-        }
+        loc.onFix(info.position, info.accuracy, info.when);
         useLocation();
     }
 
     // pick the effective position from mode + GPS state
     function useLocation() as Void {
-        var now = System.getTimer();
-        var useGps = false;
-        if (locMode == LOC_AUTO) {
-            useGps = goodMs >= 0 && now - goodMs < FIX_FRESH_MS && gpsWhy.equals("");
-        } else if (locMode == LOC_GPS) {
-            useGps = gpsMs >= 0 && inUkraine(gLatRaw, gLonRaw);
-        }
-        if (useGps) {
-            lat = (locMode == LOC_GPS) ? gLatRaw : goodLat;
-            lon = (locMode == LOC_GPS) ? gLonRaw : goodLon;
-            hasFix = true;
-            locNote = "";
-        } else {
-            lat = (home[1] as Numeric).toFloat();
-            lon = (home[2] as Numeric).toFloat();
-            hasFix = false;
-            if (locMode == LOC_HOME) {
-                locNote = "";
-            } else if (gpsMs < 0 || now - gpsMs >= FIX_FRESH_MS) {
-                locNote = "немає GPS";
-            } else {
-                locNote = gpsWhy.equals("") ? "немає GPS" : gpsWhy;
-            }
-        }
+        loc.pick(locMode, home);
+        lat = loc.lat;
+        lon = loc.lon;
+        hasFix = loc.fromGps;
+        locNote = loc.note;
     }
 
     function setLocMode(mode as Number) as Void {
@@ -149,19 +96,9 @@ class Model {
 
     // "home = here" only from a trusted fix, so a spoofed GPS can't become home
     function setHomeHere() as Boolean {
-        if (goodMs < 0 || System.getTimer() - goodMs >= FIX_FRESH_MS) { return false; }
-        setHome("Тут", goodLat, goodLon);
+        if (!loc.trustedFresh()) { return false; }
+        setHome("Тут", loc.goodLat, loc.goodLon);
         return true;
-    }
-
-    function locModeName() as String {
-        return locMode == LOC_GPS ? "GPS" : (locMode == LOC_HOME ? "Дім" : "Авто");
-    }
-
-    static function distKm(la1 as Float, lo1 as Float, la2 as Float, lo2 as Float) as Float {
-        var dx = (lo1 - lo2) * 111.32 * Math.cos(Math.toRadians((la1 + la2) / 2));
-        var dy = (la1 - la2) * 110.57;
-        return Math.sqrt(dx * dx + dy * dy).toFloat();
     }
 
     function radius() as Number { return RADII[ri]; }
@@ -175,7 +112,7 @@ class Model {
     }
 
     // ---- projection helpers (same equirectangular grid as the Worker) ----
-    static function kx(lat0 as Float) as Float { return 1113.2 * Math.cos(Math.toRadians(lat0)); }
+    static function kx(lat0 as Float) as Float { return Threats.kx(lat0); }
 
     // offset of the user from an origin, in 0.1 km
     function offsetFrom(oLat as Float, oLon as Float) as Array<Float> {
@@ -344,47 +281,11 @@ class Model {
      * item: [kind, dx, dy (0.1 km), heading, count, flags, distKm, approaching]
      */
     function targets() as Array {
-        var out = [];
-        if (threats == null) { return out; }
-        var u = offsetFrom(tLat, tLon);
-        var since = (System.getTimer() - threatsRecvMs) / 1000.0;
-        for (var i = 0; i < threats.size(); i++) {
-            var g = threats[i] as Array<Number>;
-            var x = g[1].toFloat(), y = g[2].toFloat();
-            var h = g[3], spd = g[4];
-            if (h >= 0 && spd > 0) {
-                var e = g[6] + since;
-                if (e > MAX_EXTRAPOLATE_S) { e = MAX_EXTRAPOLATE_S; }
-                var dd = spd * e / 360.0; // km/h * s → 0.1 km
-                var a = Math.toRadians(h);
-                x += dd * Math.sin(a);
-                y += dd * Math.cos(a);
-            }
-            var dx = x - u[0], dy = y - u[1];
-            var dist = Math.sqrt(dx * dx + dy * dy) / 10.0;
-            var appr = false;
-            if (h >= 0) {
-                // bearing from target to user vs target heading
-                var b = Math.toDegrees(Math.atan2(-dx, -dy));
-                var diff = (b - h).abs().toNumber() % 360;
-                if (diff > 180) { diff = 360 - diff; }
-                appr = diff < 35;
-            }
-            out.add([g[0], dx, dy, h, g[5], g[8], dist, appr]);
-        }
-        return out;
+        return Threats.project(threats, tLat, tLon, lat, lon, (System.getTimer() - threatsRecvMs) / 1000.0);
     }
 
     // nearest target that is not weak/advisory/area-only, or null
-    function nearest(ts as Array) as Array? {
-        var best = null;
-        for (var i = 0; i < ts.size(); i++) {
-            var t = ts[i] as Array;
-            if (((t[5] as Number) & (Kinds.FLAG_WEAK | Kinds.FLAG_ADVISORY | Kinds.FLAG_AREA)) != 0) { continue; }
-            if (best == null || (t[6] as Float) < ((best as Array)[6] as Float)) { best = t; }
-        }
-        return best;
-    }
+    function nearest(ts as Array) as Array? { return Threats.nearest(ts); }
 
     function summary() as String {
         var n = nearest(targets());

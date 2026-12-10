@@ -8,6 +8,7 @@ developer_key*
 
 # Garmin build output
 watch/bin/
+field/bin/
 *.prg
 *.iq
 *.prg.debug.xml

@@ -1,0 +1,4 @@
+project.manifest = manifest.xml
+base.sourcePath = source;../shared
+# ../watch/config holds the server URL + key (git-ignored), shared with the map app
+base.resourcePath = resources;../watch/config
