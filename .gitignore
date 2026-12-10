@@ -1,0 +1,26 @@
+# Secrets — never commit
+developer_key*
+*.der
+*.pem
+.dev.vars
+.env*
+!.env.example
+
+# Garmin build output
+watch/bin/
+*.prg
+*.iq
+*.prg.debug.xml
+
+# Worker
+node_modules/
+.wrangler/
+
+# Raw overnight recordings (third-party data, large)
+analysis/data/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json

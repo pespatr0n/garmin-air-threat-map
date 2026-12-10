@@ -1,0 +1,6 @@
+name = "air-threat-map"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# Secret, set with:  npx wrangler secret put API_KEY
+# For local dev put API_KEY=... into worker/.dev.vars (git-ignored) or leave unset.
