@@ -27,6 +27,8 @@
  * @typedef {Object} Alerts
  * @property {string[]} oblasts   oblast keys under alert (geo-data OBLASTS[].key)
  * @property {string[]} raions    raion keys under alert  (geo-data RAIONS[].key)
+ * @property {string[]} [oblastsPartial]  alert in part of the oblast only
+ * @property {string[]} [raionsPartial]   alert in part of the raion only
  */
 
 /** @typedef {'unknown'|'shahed'|'jet'|'missile'|'ballistic'|'kab'|'recon'|'fpv'|'aircraft'} Kind */

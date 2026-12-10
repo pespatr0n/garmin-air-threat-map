@@ -88,7 +88,10 @@ class MapView extends WatchUi.View {
         var o = m.offsetFrom(m.gLat, m.gLon);
         var ox = o[0], oy = o[1];
 
-        // alerted raions / oblasts: dark red fill
+        // partial alerts (some hromadas): dark amber; full alerts: dark red on top
+        dc.setColor(0x4A3800, Graphics.COLOR_TRANSPARENT);
+        fillSet(dc, m.raions, m.partRaions, ox, oy, s);
+        fillSet(dc, m.oblasts, m.partOblasts, ox, oy, s);
         dc.setColor(0x4A0000, Graphics.COLOR_TRANSPARENT);
         fillSet(dc, m.raions, m.alertRaions, ox, oy, s);
         fillSet(dc, m.oblasts, m.alertOblasts, ox, oy, s);

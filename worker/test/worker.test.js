@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { normalizeThreat } from '../src/sources/neptun.js';
+import { normalizeThreat, normalizeAlerts } from '../src/sources/neptun.js';
 import { parseMessages, jetPlaces, applyJetHints, stem } from '../src/sources/kpszsu.js';
 import { dedup, distKm } from '../src/dedup.js';
 import { encodeThreats, encodeGeo, simplify, locate, limitPoints } from '../src/encode.js';
@@ -151,4 +151,10 @@ test('each geo layer stays under the Connect IQ response limit everywhere', () =
       }
     }
   }
+});
+
+test('alert levels: red is full, yellow is partial', () => {
+  const a = normalizeAlerts({ raions: [{ key: 'a', level: 'red' }, { key: 'b', level: 'yellow' }], oblasts: [] });
+  assert.deepEqual(a.raions, ['a']);
+  assert.deepEqual(a.raionsPartial, ['b']);
 });

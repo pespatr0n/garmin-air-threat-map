@@ -46,10 +46,14 @@ export function normalizeThreat(t, now = Date.now()) {
 }
 
 /** @returns {import('../model.js').Alerts} */
+// level "red" = alert over the whole area; "yellow" = only part of it (likely hromada-level).
 export function normalizeAlerts(a) {
+  const pick = (list, partial) => (list || []).filter((x) => (x.level === 'yellow') === partial).map((x) => x.key);
   return {
-    oblasts: (a?.oblasts || []).map((o) => o.key),
-    raions: (a?.raions || []).map((r) => r.key),
+    oblasts: pick(a?.oblasts, false),
+    raions: pick(a?.raions, false),
+    oblastsPartial: pick(a?.oblasts, true),
+    raionsPartial: pick(a?.raions, true),
   };
 }
 

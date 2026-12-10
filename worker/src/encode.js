@@ -63,6 +63,9 @@ export function encodeThreats({ groups, alerts, lat, lon, r, serverTime, attribu
   const here = locate(lat, lon);
   const obSet = new Set(alerts.oblasts);
   const raSet = new Set(alerts.raions);
+  const obPart = new Set(alerts.oblastsPartial || []);
+  const raPart = new Set(alerts.raionsPartial || []);
+  const ids = (list, set) => list.filter((o) => set.has(o.key) && intersects(o.bbox, vb)).map((o) => o.id);
   return {
     v: WIRE_VERSION,
     t: Math.round(serverTime / 1000),
@@ -71,8 +74,11 @@ export function encodeThreats({ groups, alerts, lat, lon, r, serverTime, attribu
     stale: stale ? 1 : 0,
     // 1 if the request point itself is under alert (its raion or its whole oblast)
     me: here && (raSet.has(here.raion) || obSet.has(here.oblast)) ? 1 : 0,
-    ao: OBLASTS.filter((o) => obSet.has(o.key) && intersects(o.bbox, vb)).map((o) => o.id),
-    ar: RAIONS.filter((o) => raSet.has(o.key) && intersects(o.bbox, vb)).map((o) => o.id),
+    ao: ids(OBLASTS, obSet),
+    ar: ids(RAIONS, raSet),
+    // partial alerts (only some hromadas): drawn in amber
+    aop: ids(OBLASTS, obPart),
+    arp: ids(RAIONS, raPart),
     g: items,
   };
 }
