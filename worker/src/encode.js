@@ -9,7 +9,7 @@ import { KIND_CODE, DEFAULT_SPEED, FLAG } from './model.js';
 import { OBLASTS, RAIONS, CITIES } from './geo-data.js';
 import { distKm } from './dedup.js';
 
-export const WIRE_VERSION = 1;
+export const WIRE_VERSION = 2;
 const UNIT_KM = 0.1;
 
 export function projector(lat0, lon0) {
@@ -164,21 +164,45 @@ export function deltaEncode(flat) {
   return out;
 }
 
-function projectRings(item, P, tol, half) {
+/** Simplify with growing tolerance until the ring has ≤ max points (fillPolygon limit on watches). */
+export function limitPoints(flat, max, tol = 2) {
+  let s = flat;
+  while (s.length / 2 > max) {
+    s = simplify(flat, tol);
+    tol *= 1.5;
+  }
+  return s;
+}
+
+export const FILL_MAX_POINTS = 64;
+
+/** → [strokeRings, fillRings]; fillRings is [] when the stroke rings are already fillable. */
+function projectRings(item, P, tol, half, fillOnly = false) {
   const rings = [];
+  const fills = [];
+  let needFill = false;
   for (const ring of item.rings) {
     const flat = [];
     for (let i = 0; i < ring.length; i += 2) flat.push(...P(ring[i] / 1e4, ring[i + 1] / 1e4));
     const s = clipSquare(simplify(flat, tol), half);
-    if (s.length >= 6) rings.push(deltaEncode(s));
+    if (s.length < 6) continue;
+    const f = limitPoints(s, FILL_MAX_POINTS);
+    if (fillOnly) {
+      rings.push(deltaEncode(f)); // thin dim raion lines: the fill outline is detailed enough
+      continue;
+    }
+    if (f !== s) needFill = true;
+    rings.push(deltaEncode(s));
+    fills.push(deltaEncode(f));
   }
-  return rings;
+  return [rings, needFill ? fills : []];
 }
 
 /**
  * Static geometry for the view (cache on the watch; refetch only after moving far).
  * Rings are clipped to a square slightly larger than the view and delta-encoded.
- * ob / ra item: [id, ring, ring, ...]   ring = [x0,y0,dx1,dy1,dx2,dy2,...]
+ * ob / ra item: [id, [ring, ...], [fillRing, ...]]   ring = [x0,y0,dx1,dy1,dx2,dy2,...]
+ * fillRings (≤ 64 points each) are present only when a stroke ring is longer than that.
  * c item: [name, x, y]
  * @param {number} px  screen diameter in pixels, used to pick simplification tolerance
  */
@@ -187,16 +211,19 @@ export function encodeGeo({ lat, lon, r, px = 454, raions = true }) {
   const vb = viewBox(lat, lon, r * 1.3);
   const half = Math.round((r * 1.3) / UNIT_KM);
   const kmPerPx = (2 * r) / px;
-  const tol = Math.max(1, (1.5 * kmPerPx) / UNIT_KM); // ~1.5 px
-  const pick = (list) =>
-    list.filter((o) => intersects(o.bbox, vb)).map((o) => [o.id, ...projectRings(o, P, tol, half)]).filter((x) => x.length > 1);
+  const tol = Math.max(1, ((r > 100 ? 2.5 : 1.5) * kmPerPx) / UNIT_KM); // ~1.5 px, coarser for wide views
+  const pick = (list, fillOnly) =>
+    list
+      .filter((o) => intersects(o.bbox, vb))
+      .map((o) => [o.id, ...projectRings(o, P, tol, half, fillOnly)])
+      .filter((x) => x[1].length > 0);
   return {
     v: WIRE_VERSION,
     r,
     lat: Math.round(lat * 1e4),
     lon: Math.round(lon * 1e4),
-    ob: pick(OBLASTS),
-    ra: raions ? pick(RAIONS) : [],
+    ob: pick(OBLASTS, false),
+    ra: raions ? pick(RAIONS, true) : [],
     c: CITIES.filter(([, a, o]) => a >= vb[0] && a <= vb[2] && o >= vb[1] && o <= vb[3]).map(([n, a, o]) => [n, ...P(a / 1e4, o / 1e4)]),
   };
 }

@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { normalizeThreat } from '../src/sources/neptun.js';
 import { parseMessages, jetPlaces, applyJetHints, stem } from '../src/sources/kpszsu.js';
 import { dedup, distKm } from '../src/dedup.js';
-import { encodeThreats, encodeGeo, simplify, locate } from '../src/encode.js';
+import { encodeThreats, encodeGeo, simplify, locate, limitPoints } from '../src/encode.js';
 
 const T0 = Date.parse('2026-12-09T22:27:30Z');
 const mk = (o) => ({
@@ -106,7 +106,8 @@ test('geo payload for a 100 km view fits the watch budget', () => {
   const g = encodeGeo({ lat: 50.45, lon: 30.52, r: 100 });
   const size = JSON.stringify(g).length;
   assert.ok(g.ob.length >= 2 && g.ra.length >= 5);
-  assert.ok(size < 16000, `geo payload ${size} B`);
+  // Connect IQ rejects larger responses with -402 (NETWORK_RESPONSE_TOO_LARGE); 19.6 KB failed, 13.5 KB passed
+  assert.ok(size < 15000, `geo payload ${size} B`);
   assert.ok(g.c.some(([n]) => n === 'Київ'));
 });
 
@@ -127,4 +128,14 @@ test('locate: Kyiv centre is in Kyiv city, Bila Tserkva in Kyiv oblast', () => {
   assert.equal(bc?.oblast, 'київська');
   assert.equal(bc?.raion, 'білоцерківський');
   assert.equal(locate(52.5, 20.0), null);
+});
+
+test('every fill ring sent to the watch has ≤ 64 points', () => {
+  const g = encodeGeo({ lat: 50.45, lon: 30.52, r: 100 });
+  for (const [, rings, fills] of [...g.ob, ...g.ra]) {
+    const use = fills.length ? fills : rings;
+    for (const r of use) assert.ok(r.length / 2 <= 64, `ring with ${r.length / 2} points`);
+  }
+  const big = Array.from({ length: 400 }, (_, i) => [Math.round(1000 * Math.cos(i / 63.66)), Math.round(1000 * Math.sin(i / 63.66))]).flat();
+  assert.ok(limitPoints(big, 64).length / 2 <= 64);
 });

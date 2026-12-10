@@ -178,65 +178,24 @@ class Model {
         gR = gRPending;
     }
 
-    // [id, deltaRing, deltaRing...] → [id, [absRing...], [fillRing...]]
-    // fill rings are simplified to ≤ 64 points once here (fillPolygon limit on many devices)
+    // [id, [deltaRing...], [deltaFillRing...]] → [id, [absRing...], [absFillRing...]]
+    // Fill rings (≤ 64 points, the fillPolygon limit) are prepared by the server;
+    // when absent the stroke rings are already small enough to fill.
     private function decode(items as Array) as Array {
-        var out = [];
         for (var i = 0; i < items.size(); i++) {
             var it = items[i] as Array;
-            var rings = [];
-            var fills = [];
-            for (var j = 1; j < it.size(); j++) {
-                var r = it[j] as Array<Number>;
-                for (var k = 2; k < r.size(); k++) { r[k] = r[k] + r[k - 2]; }
-                rings.add(r);
-                fills.add(limitPoints(r, 64));
-            }
-            out.add([it[0], rings, fills]);
+            absolute(it[1] as Array);
+            absolute(it[2] as Array);
+            if ((it[2] as Array).size() == 0) { it[2] = it[1]; }
         }
-        return out;
+        return items;
     }
 
-    // Douglas–Peucker with growing tolerance until the ring has ≤ max points
-    static function limitPoints(r as Array<Number>, max as Number) as Array<Number> {
-        var n = r.size() / 2;
-        if (n <= max) { return r; }
-        var tol = 2.0;
-        var keep = null;
-        var cnt = n;
-        while (cnt > max) {
-            keep = new [n];
-            keep[0] = true;
-            keep[n - 1] = true;
-            var stack = [[0, n - 1]];
-            while (stack.size() > 0) {
-                var seg = stack[stack.size() - 1];
-                stack = stack.slice(0, stack.size() - 1);
-                var a = seg[0], b = seg[1];
-                var ax = r[2 * a], ay = r[2 * a + 1], bx = r[2 * b], by = r[2 * b + 1];
-                var dx = (bx - ax).toFloat(), dy = (by - ay).toFloat();
-                var L = Math.sqrt(dx * dx + dy * dy);
-                if (L < 1) { L = 1.0; }
-                var best = 0.0, idx = -1;
-                for (var i = a + 1; i < b; i++) {
-                    var d = (dy * r[2 * i] - dx * r[2 * i + 1] + bx * ay - by * ax).abs() / L;
-                    if (d > best) { best = d; idx = i; }
-                }
-                if (best > tol) {
-                    keep[idx] = true;
-                    stack.add([a, idx]);
-                    stack.add([idx, b]);
-                }
-            }
-            cnt = 0;
-            for (var i = 0; i < n; i++) { if (keep[i] == true) { cnt++; } }
-            tol *= 2;
+    private function absolute(rings as Array) as Void {
+        for (var j = 0; j < rings.size(); j++) {
+            var r = rings[j] as Array<Number>;
+            for (var k = 2; k < r.size(); k++) { r[k] = r[k] + r[k - 2]; }
         }
-        var out = [];
-        for (var i = 0; i < n; i++) {
-            if (keep[i] == true) { out.add(r[2 * i]); out.add(r[2 * i + 1]); }
-        }
-        return out;
     }
 
     private function toSet(a as Array?) as Dictionary {
