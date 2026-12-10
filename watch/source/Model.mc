@@ -4,6 +4,7 @@
 // Data + networking for the map. All geometry arrives pre-projected by the Worker
 // (local grid, unit 0.1 km, x = east, y = north), so the watch only offsets and scales.
 import Toybox.Application;
+import Toybox.Application.Storage;
 import Toybox.Communications;
 import Toybox.Lang;
 import Toybox.Math;
@@ -17,9 +18,21 @@ class Model {
     const MAX_EXTRAPOLATE_S = 600;
 
     var ri = 2;               // index into RADII
-    var lat = 50.45;          // current position (Kyiv until GPS fix)
+    // effective position used for everything (GPS or home, see useLocation)
+    var lat = 50.45;
     var lon = 30.52;
-    var hasFix = false;
+    var hasFix = false;       // true when lat/lon come from GPS
+
+    // location source
+    const LOC_AUTO = 0;       // GPS when it looks real, otherwise home
+    const LOC_GPS = 1;        // always GPS (still home if GPS is outside Ukraine — the server can't serve it)
+    const LOC_HOME = 2;       // always home
+    var locMode = LOC_AUTO;
+    var home = ["Київ", 50.45, 30.523] as Array;   // [name, lat, lon]
+    var locNote = "";         // why home is used instead of GPS ("" = by choice / GPS in use)
+    var gLatRaw = 0.0, gLonRaw = 0.0, gpsMs = -1;   // last GPS fix of any kind
+    var goodLat = 0.0, goodLon = 0.0, goodMs = -1;  // last fix that passed the spoofing checks
+    var gpsWhy = "немає GPS";                       // why the last fix was rejected
 
     // threats, projected relative to (tLat, tLon)
     var threats = null as Array?;
@@ -46,10 +59,13 @@ class Model {
     var busyGeo = false;
 
     function initialize() {
+        var m = Storage.getValue("locMode");
+        if (m instanceof Number) { locMode = m; }
+        var hm = Storage.getValue("home");
+        if (hm instanceof Array && hm.size() == 3) { home = hm; }
+        useLocation();
         var info = Position.getInfo();
-        if (info != null && info.position != null && info.accuracy != Position.QUALITY_NOT_AVAILABLE) {
-            setPos(info.position);
-        }
+        if (info != null) { onPosition(info); }
         Position.enableLocationEvents(Position.LOCATION_CONTINUOUS, method(:onPosition));
     }
 
@@ -57,15 +73,89 @@ class Model {
         Position.enableLocationEvents(Position.LOCATION_DISABLE, method(:onPosition));
     }
 
-    function onPosition(info as Position.Info) as Void {
-        if (info.position != null) { setPos(info.position); }
+    // ---- location: GPS with anti-spoofing, fallback to home ----
+    // GPS in Ukraine is often spoofed (fixes in Lima, Moscow, the sea…). A fix is trusted only if it is
+    // inside Ukraine and did not jump faster than an airliner from the previous trusted fix.
+    const MAX_KMH = 1000;
+    const FIX_FRESH_MS = 120000;
+
+    static function inUkraine(la as Float, lo as Float) as Boolean {
+        return la >= 44.3 && la <= 52.4 && lo >= 22.1 && lo <= 40.3;
     }
 
-    private function setPos(p as Position.Location) as Void {
-        var d = p.toDegrees();
-        lat = d[0].toFloat();
-        lon = d[1].toFloat();
-        hasFix = true;
+    function onPosition(info as Position.Info) as Void {
+        if (info.position == null || info.accuracy == null || info.accuracy < Position.QUALITY_POOR) { return; }
+        var d = info.position.toDegrees();
+        var la = d[0].toFloat(), lo = d[1].toFloat();
+        var now = System.getTimer();
+        gLatRaw = la; gLonRaw = lo; gpsMs = now;
+        if (!inUkraine(la, lo)) {
+            gpsWhy = "GPS поза Україною";
+        } else if (goodMs >= 0 && now - goodMs < 600000
+                   && distKm(la, lo, goodLat, goodLon) > MAX_KMH * ((now - goodMs) / 3600000.0) + 2) {
+            gpsWhy = "стрибок GPS";
+        } else {
+            goodLat = la; goodLon = lo; goodMs = now;
+            gpsWhy = "";
+        }
+        useLocation();
+    }
+
+    // pick the effective position from mode + GPS state
+    function useLocation() as Void {
+        var now = System.getTimer();
+        var useGps = false;
+        if (locMode == LOC_AUTO) {
+            useGps = goodMs >= 0 && now - goodMs < FIX_FRESH_MS && gpsWhy.equals("");
+        } else if (locMode == LOC_GPS) {
+            useGps = gpsMs >= 0 && inUkraine(gLatRaw, gLonRaw);
+        }
+        if (useGps) {
+            lat = (locMode == LOC_GPS) ? gLatRaw : goodLat;
+            lon = (locMode == LOC_GPS) ? gLonRaw : goodLon;
+            hasFix = true;
+            locNote = "";
+        } else {
+            lat = (home[1] as Numeric).toFloat();
+            lon = (home[2] as Numeric).toFloat();
+            hasFix = false;
+            if (locMode == LOC_HOME) {
+                locNote = "";
+            } else if (gpsMs < 0 || now - gpsMs >= FIX_FRESH_MS) {
+                locNote = "немає GPS";
+            } else {
+                locNote = gpsWhy.equals("") ? "немає GPS" : gpsWhy;
+            }
+        }
+    }
+
+    function setLocMode(mode as Number) as Void {
+        locMode = mode;
+        Storage.setValue("locMode", mode);
+        useLocation();
+    }
+
+    function setHome(name as String, la as Float, lo as Float) as Void {
+        home = [name, la, lo];
+        Storage.setValue("home", home);
+        useLocation();
+    }
+
+    // "home = here" only from a trusted fix, so a spoofed GPS can't become home
+    function setHomeHere() as Boolean {
+        if (goodMs < 0 || System.getTimer() - goodMs >= FIX_FRESH_MS) { return false; }
+        setHome("Тут", goodLat, goodLon);
+        return true;
+    }
+
+    function locModeName() as String {
+        return locMode == LOC_GPS ? "GPS" : (locMode == LOC_HOME ? "Дім" : "Авто");
+    }
+
+    static function distKm(la1 as Float, lo1 as Float, la2 as Float, lo2 as Float) as Float {
+        var dx = (lo1 - lo2) * 111.32 * Math.cos(Math.toRadians((la1 + la2) / 2));
+        var dy = (la1 - la2) * 110.57;
+        return Math.sqrt(dx * dx + dy * dy).toFloat();
     }
 
     function radius() as Number { return RADII[ri]; }
@@ -101,6 +191,7 @@ class Model {
     function q(v as Float) as String { return v.format("%.2f"); }
 
     function tick() as Void {
+        useLocation();
         var now = System.getTimer();
         if (!busyThreats && now - lastFetchMs >= THREATS_EVERY_MS) {
             fetchThreats();

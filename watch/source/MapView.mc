@@ -228,6 +228,12 @@ class MapView extends WatchUi.View {
         if (!m.status.equals("")) {
             dc.setColor(0xFF6666, Graphics.COLOR_TRANSPARENT);
             dc.drawText(cx, y - h * 45 / 1000, fSmall, m.status, Graphics.TEXT_JUSTIFY_CENTER);
+        } else if (!m.hasFix) {
+            // map is centred on home, not on GPS: say so, and why
+            var note = "Дім: " + (m.home[0] as String) + (m.locNote.equals("") ? "" : " (" + m.locNote + ")");
+            backdrop(dc, note, fSmall, y - h * 45 / 1000);
+            dc.setColor(m.locNote.equals("") ? 0x808080 : 0xFF9900, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, y - h * 45 / 1000, fSmall, note, Graphics.TEXT_JUSTIFY_CENTER);
         }
         var age = m.dataAgeS();
         if (age >= 0) {

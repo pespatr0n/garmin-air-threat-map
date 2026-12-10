@@ -3,7 +3,7 @@
 import Toybox.Lang;
 import Toybox.WatchUi;
 
-// UP = zoom in, DOWN = zoom out, START = refresh now, MENU (hold UP) = legend
+// UP = zoom in, DOWN = zoom out, START = refresh now, MENU (hold UP) = location / home / legend
 class MapDelegate extends WatchUi.BehaviorDelegate {
     private var m as Model;
 
@@ -25,8 +25,7 @@ class MapDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onMenu() as Boolean {
-        var v = new LegendView();
-        WatchUi.pushView(v, new LegendDelegate(v), WatchUi.SLIDE_UP);
+        MainMenu.open(m);
         return true;
     }
 
