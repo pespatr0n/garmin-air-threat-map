@@ -67,12 +67,17 @@ class LegendView extends WatchUi.View {
             swatch(dc, ix, y, 0x5A4200);
             row(dc, tx, y, "Тривога");
             y += step;
-            swatch(dc, ix, y, 0x3A0000);
-            row(dc, tx, y, "Постійна (фронт)");
+            swatch(dc, ix, y, 0x4A0000);
+            row(dc, tx, y, "КАБи / ракети");
         }
 
-        dc.setColor(0x888888, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 85 / 100, fRow, (page + 1) + "/" + PAGES + "  ▲▼", Graphics.TEXT_JUSTIFY_CENTER);
+        // page indicator: dots (the font has no arrow glyphs)
+        var py = h * 87 / 100;
+        for (var i = 0; i < PAGES; i++) {
+            var px = w / 2 + (i * 2 - PAGES + 1) * 9;
+            dc.setColor(i == page ? Graphics.COLOR_WHITE : 0x555555, Graphics.COLOR_TRANSPARENT);
+            dc.fillCircle(px, py, 4);
+        }
     }
 
     private function row(dc as Dc, x as Number, y as Number, text as String) as Void {

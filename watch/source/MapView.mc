@@ -80,8 +80,8 @@ class MapView extends WatchUi.View {
         var o = m.offsetFrom(m.gLat, m.gLon);
         var ox = o[0], oy = o[1];
 
-        // permanent alerts (occupied / front line): dark red; regular alerts: amber, like the official map
-        dc.setColor(0x3A0000, Graphics.COLOR_TRANSPARENT);
+        // red level (KAB / missiles / ballistic): dark red; regular alerts: amber, like the official map
+        dc.setColor(0x4A0000, Graphics.COLOR_TRANSPARENT);
         fillSet(dc, m.raions, m.permRaions, ox, oy, s);
         fillSet(dc, m.oblasts, m.permOblasts, ox, oy, s);
         dc.setColor(0x5A4200, Graphics.COLOR_TRANSPARENT);

@@ -63,8 +63,8 @@ export function encodeThreats({ groups, alerts, lat, lon, r, serverTime, attribu
   const here = locate(lat, lon);
   const obSet = new Set(alerts.oblasts);
   const raSet = new Set(alerts.raions);
-  const obPerm = new Set(alerts.oblastsPermanent || []);
-  const raPerm = new Set(alerts.raionsPermanent || []);
+  const obPerm = new Set(alerts.oblastsDanger || []);
+  const raPerm = new Set(alerts.raionsDanger || []);
   const ids = (list, set) => list.filter((o) => set.has(o.key) && intersects(o.bbox, vb)).map((o) => o.id);
   return {
     v: WIRE_VERSION,
@@ -76,7 +76,7 @@ export function encodeThreats({ groups, alerts, lat, lon, r, serverTime, attribu
     me: here && (raSet.has(here.raion) || obSet.has(here.oblast) || raPerm.has(here.raion) || obPerm.has(here.oblast)) ? 1 : 0,
     ao: ids(OBLASTS, obSet),
     ar: ids(RAIONS, raSet),
-    // permanent alerts (occupied / front line): drawn darker, separately from regular ones
+    // red level: elevated threat (KAB / missiles / ballistic), drawn red
     aoP: ids(OBLASTS, obPerm),
     arP: ids(RAIONS, raPerm),
     g: items,

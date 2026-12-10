@@ -30,7 +30,7 @@ class Model {
     var stale = false;
     var alertRaions = {} as Dictionary;
     var alertOblasts = {} as Dictionary;
-    var permRaions = {} as Dictionary;   // permanent alert: occupied / front line
+    var permRaions = {} as Dictionary;   // red: elevated threat (KAB / missiles / ballistic)
     var permOblasts = {} as Dictionary;
     var meAlert = false;
 

@@ -27,8 +27,8 @@
  * @typedef {Object} Alerts
  * @property {string[]} oblasts   oblast keys under alert (geo-data OBLASTS[].key)
  * @property {string[]} raions    raion keys under alert  (geo-data RAIONS[].key)
- * @property {string[]} [oblastsPermanent]  permanent alert (occupied / front line)
- * @property {string[]} [raionsPermanent]   permanent alert (occupied / front line)
+ * @property {string[]} [oblastsDanger]  elevated threat: KAB / missiles / ballistic
+ * @property {string[]} [raionsDanger]   elevated threat: KAB / missiles / ballistic
  */
 
 /** @typedef {'unknown'|'shahed'|'jet'|'missile'|'ballistic'|'kab'|'recon'|'fpv'|'aircraft'} Kind */

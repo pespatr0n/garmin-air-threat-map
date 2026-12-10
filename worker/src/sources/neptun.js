@@ -47,15 +47,16 @@ export function normalizeThreat(t, now = Date.now()) {
 
 /** @returns {import('../model.js').Alerts} */
 // level "yellow" = a regular air-raid alert (amber on the official map);
-// level "red" = permanent alert: occupied / front-line areas (Crimea, Luhansk, Bakhmut... since 2022).
-// Verified on the 2026-12-10 overnight recording: every regular alert was yellow.
+// level "red" = elevated threat (KAB / missiles / ballistic). Front-line and occupied areas stay red
+// permanently; elsewhere it toggles — on 2026-12-10 Kupiansk/Chuhuiv/Izium raions turned red at
+// 02:12–03:53 while @kpszsu reported KABs on eastern Kharkiv oblast.
 export function normalizeAlerts(a) {
   const pick = (list, red) => (list || []).filter((x) => (x.level === 'red') === red).map((x) => x.key);
   return {
     oblasts: pick(a?.oblasts, false),
     raions: pick(a?.raions, false),
-    oblastsPermanent: pick(a?.oblasts, true),
-    raionsPermanent: pick(a?.raions, true),
+    oblastsDanger: pick(a?.oblasts, true),
+    raionsDanger: pick(a?.raions, true),
   };
 }
 
