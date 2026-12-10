@@ -24,3 +24,6 @@ analysis/data/
 Thumbs.db
 .vscode/*
 !.vscode/extensions.json
+
+# Watch build config with the Worker key
+watch/config/

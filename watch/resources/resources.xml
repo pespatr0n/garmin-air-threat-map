@@ -10,11 +10,8 @@
         <bitmap id="LauncherIcon" filename="drawables/launcher_icon.png"/>
     </drawables>
 
-    <properties>
-        <!-- Simulator default. On a real watch set your Worker URL (https) in Garmin Connect → app settings. -->
-        <property id="workerUrl" type="string">http://localhost:8787</property>
-        <property id="apiKey" type="string"></property>
-    </properties>
+    <!-- properties (server URL + key) live in config/properties.xml, see config.example/ -->
+
 
     <settings>
         <setting propertyKey="@Properties.workerUrl" title="@Strings.WorkerUrlTitle">

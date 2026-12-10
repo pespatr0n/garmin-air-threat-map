@@ -1,0 +1,9 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later
+     Copy this folder to watch/config/ (git-ignored) and fill in your Worker.
+     Sideloaded apps can't be configured from Garmin Connect, so these defaults are built in. -->
+<resources>
+    <properties>
+        <property id="workerUrl" type="string">http://localhost:8787</property>
+        <property id="apiKey" type="string"></property>
+    </properties>
+</resources>
