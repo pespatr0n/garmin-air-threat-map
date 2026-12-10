@@ -65,10 +65,10 @@ class LegendView extends WatchUi.View {
             }
             y += step / 3;
             swatch(dc, ix, y, 0x5A4200);
-            row(dc, tx, y, "Тривога");
+            row(dc, tx, y, "Жовта тривога");
             y += step;
             swatch(dc, ix, y, 0x4A0000);
-            row(dc, tx, y, "КАБи / ракети");
+            row(dc, tx, y, "Червона тривога");
         }
 
         // page indicator: dots (the font has no arrow glyphs)
