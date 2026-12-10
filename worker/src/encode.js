@@ -73,7 +73,10 @@ export function encodeThreats({ groups, alerts, lat, lon, r, serverTime, attribu
     src: attribution,
     stale: stale ? 1 : 0,
     // 1 if the request point itself is under alert (its raion or its whole oblast)
-    me: here && (raSet.has(here.raion) || obSet.has(here.oblast) || raPerm.has(here.raion) || obPerm.has(here.oblast)) ? 1 : 0,
+    // alert where the user is: 0 none, 1 yellow (regular), 2 red (KAB / missiles / ballistic)
+    me: !here ? 0
+      : raPerm.has(here.raion) || obPerm.has(here.oblast) ? 2
+      : raSet.has(here.raion) || obSet.has(here.oblast) ? 1 : 0,
     ao: ids(OBLASTS, obSet),
     ar: ids(RAIONS, raSet),
     // red level: elevated threat (KAB / missiles / ballistic), drawn red

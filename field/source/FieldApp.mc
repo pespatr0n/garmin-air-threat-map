@@ -29,6 +29,17 @@ class FieldApp extends Application.AppBase {
         return [view];
     }
 
+    // on-watch settings menu for the field
+    function getSettingsView() {
+        return FieldSettings.build();
+    }
+
+    // settings changed from Garmin Connect (store installs)
+    function onSettingsChanged() as Void {
+        if (view != null) { view.readSettings(); }
+        WatchUi.requestUpdate();
+    }
+
     function getServiceDelegate() {
         return [new FieldService()];
     }

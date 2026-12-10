@@ -56,4 +56,18 @@ module Kinds {
         if (k == FPV || k == RECON) { return 6; }
         return 8;
     }
+
+    // alert level where the user is (server "me"): 1 yellow, 2 red
+    function alertName(level as Number) as String {
+        return level >= 2 ? "ЧЕРВОНА ТРИВОГА" : "ЖОВТА ТРИВОГА";
+    }
+
+    function alertColor(level as Number) as Number {
+        return level >= 2 ? 0xFF3333 : 0xFFAA00;
+    }
+
+    // dark tint for filling the area / radar background
+    function alertTint(level as Number) as Number {
+        return level >= 2 ? 0x4A0000 : 0x5A4200;
+    }
 }

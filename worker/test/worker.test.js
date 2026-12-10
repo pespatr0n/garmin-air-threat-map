@@ -158,3 +158,13 @@ test('alert levels: yellow is a regular alert, red is an elevated threat (KAB / 
   assert.deepEqual(a.raions, ['b']);
   assert.deepEqual(a.raionsDanger, ['a']);
 });
+
+test('me: alert level where the user is (0 none, 1 yellow, 2 red)', () => {
+  const kyiv = { lat: 50.45, lon: 30.52, r: 50 };
+  const here = locate(50.45, 30.52);
+  assert.ok(here);
+  const enc = (alerts) => encodeThreats({ groups: [], alerts, ...kyiv, serverTime: Date.now(), attribution: 'x' }).me;
+  assert.equal(enc({ oblasts: [], raions: [] }), 0);
+  assert.equal(enc({ oblasts: [here.oblast], raions: [] }), 1);
+  assert.equal(enc({ oblasts: [], raions: [], oblastsDanger: [here.oblast] }), 2);
+});

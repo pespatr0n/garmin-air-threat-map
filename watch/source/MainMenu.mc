@@ -6,18 +6,6 @@ import Toybox.Lang;
 import Toybox.WatchUi;
 
 module MainMenu {
-    // oblast centres + Kyiv suburbs (same list as the Worker's CITIES), [name, lat, lon]
-    const CITIES = [
-        ["Київ", 50.45, 30.523], ["Бровари", 50.511, 30.79], ["Бориспіль", 50.353, 30.955],
-        ["Біла Церква", 49.809, 30.112], ["Фастів", 50.077, 29.918], ["Славутич", 51.522, 30.757],
-        ["Вінниця", 49.233, 28.468], ["Дніпро", 48.464, 35.046], ["Житомир", 50.254, 28.658],
-        ["Запоріжжя", 47.838, 35.139], ["Ів.-Франківськ", 48.923, 24.711], ["Кропивницький", 48.508, 32.262],
-        ["Луцьк", 50.747, 25.325], ["Львів", 49.839, 24.03], ["Миколаїв", 46.975, 31.995],
-        ["Одеса", 46.482, 30.723], ["Полтава", 49.588, 34.551], ["Рівне", 50.619, 26.251],
-        ["Суми", 50.907, 34.798], ["Тернопіль", 49.553, 25.594], ["Ужгород", 48.621, 22.288],
-        ["Харків", 49.994, 36.23], ["Херсон", 46.635, 32.617], ["Хмельницький", 49.422, 26.987],
-        ["Черкаси", 49.444, 32.06], ["Чернівці", 48.292, 25.936], ["Чернігів", 51.498, 31.289]
-    ];
 
     function open(m as Model) as Void {
         var menu = new WatchUi.Menu2({ :title => "Карта загроз" });
@@ -53,8 +41,8 @@ class MainMenuDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :home) {
             var pick = new WatchUi.Menu2({ :title => "Дім" });
             pick.addItem(new WatchUi.MenuItem("Тут (за GPS)", "лише справжній GPS", :here, null));
-            for (var i = 0; i < MainMenu.CITIES.size(); i++) {
-                pick.addItem(new WatchUi.MenuItem(MainMenu.CITIES[i][0] as String, null, i, null));
+            for (var i = 0; i < Cities.LIST.size(); i++) {
+                pick.addItem(new WatchUi.MenuItem(Cities.LIST[i][0] as String, null, i, null));
             }
             WatchUi.pushView(pick, new HomePickDelegate(m, item), WatchUi.SLIDE_LEFT);
         } else if (id == :legend) {
@@ -83,7 +71,7 @@ class HomePickDelegate extends WatchUi.Menu2InputDelegate {
                 return;
             }
         } else {
-            var c = MainMenu.CITIES[id as Number];
+            var c = Cities.LIST[id as Number];
             m.setHome(c[0] as String, (c[1] as Numeric).toFloat(), (c[2] as Numeric).toFloat());
         }
         homeItem.setSubLabel(m.home[0] as String);

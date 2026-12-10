@@ -183,9 +183,9 @@ class MapView extends WatchUi.View {
     private function drawHeader(dc as Dc, ts as Array) as Void {
         var n = m.nearest(ts);
         var y = h * 9 / 100;
-        if (m.meAlert) {
-            dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, y - h * 5 / 100, fSmall, "ТРИВОГА", Graphics.TEXT_JUSTIFY_CENTER);
+        if (m.meLevel > 0) {
+            dc.setColor(Kinds.alertColor(m.meLevel), Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, y - h * 5 / 100, fSmall, Kinds.alertName(m.meLevel), Graphics.TEXT_JUSTIFY_CENTER);
         }
         if (n == null) {
             if (m.threats != null) {

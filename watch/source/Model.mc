@@ -40,7 +40,7 @@ class Model {
     var alertOblasts = {} as Dictionary;
     var permRaions = {} as Dictionary;   // red: elevated threat (KAB / missiles / ballistic)
     var permOblasts = {} as Dictionary;
-    var meAlert = false;
+    var meLevel = 0;          // alert where you are: 0 none, 1 yellow, 2 red
 
     // borders, projected relative to (gLat, gLon), rings decoded to absolute coords
     var oblasts = null as Array?;
@@ -189,7 +189,7 @@ class Model {
         alertOblasts = toSet(d["ao"] as Array);
         permRaions = toSet(d["arP"] as Array?);
         permOblasts = toSet(d["aoP"] as Array?);
-        meAlert = d.hasKey("me") && (d["me"] as Number) == 1;
+        meLevel = d.hasKey("me") ? d["me"] as Number : 0;
         status = "";
         saveSummary();
     }
@@ -289,7 +289,7 @@ class Model {
 
     function summary() as String {
         var n = nearest(targets());
-        var s = meAlert ? "ТРИВОГА · " : "";
+        var s = meLevel > 0 ? Kinds.alertName(meLevel) + " · " : "";
         if (n == null) { return s + "Поруч цілей немає"; }
         var t = n as Array;
         return s + Kinds.name(t[0] as Number) + " " + (t[6] as Float).toNumber() + " км" + ((t[7] as Boolean) ? " ↘ до вас" : "");

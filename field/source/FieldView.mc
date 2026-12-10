@@ -25,27 +25,30 @@ class FieldView extends WatchUi.DataField {
     var tLat = 0.0, tLon = 0.0;
     var recvT = 0;            // Time.now().value() when received
     var src = "";
-    var hereAlert = false;
+    var hereLevel = 0;      // alert where you are: 0 none, 1 yellow, 2 red
     var err = 0;
 
     var ts = [] as Array;     // projected targets, refreshed in compute()
     var near = null as Array?;
     var danger = false;       // something is flying at you within alertKm
     var lastVibeMs = -1000000;
-    var wasDanger = false, wasHere = false;
+    var wasDanger = false, wasLevel = 0;
     var savedLat = 0.0, savedLon = 0.0;
 
     var fBig, fSmall;
 
     function initialize() {
         DataField.initialize();
-        var m = Properties.getValue("locMode");
-        if (m instanceof Number) { mode = m; }
+        readSettings();
+        load();
+    }
+
+    function readSettings() as Void {
+        mode = FieldSettings.mode();
         var la = Properties.getValue("homeLat"), lo = Properties.getValue("homeLon");
-        if (la != null && lo != null) { home = ["Дім", la.toFloat(), lo.toFloat()]; }
+        if (la != null && lo != null) { home = [FieldSettings.homeName(), la.toFloat(), lo.toFloat()]; }
         var a = Properties.getValue("alertKm");
         if (a instanceof Number) { alertKm = a; }
-        load();
     }
 
     function load() as Void {
@@ -55,7 +58,7 @@ class FieldView extends WatchUi.DataField {
             tLat = (d["la"] as Numeric).toFloat();
             tLon = (d["lo"] as Numeric).toFloat();
             src = d["src"] == null ? "" : d["src"] as String;
-            hereAlert = d["me"] == 1;
+            hereLevel = d["me"] instanceof Number ? d["me"] as Number : 0;
             var t = Storage.getValue("bgT");
             recvT = t instanceof Number ? t : 0;
         }
@@ -91,12 +94,12 @@ class FieldView extends WatchUi.DataField {
         }
         // buzz on the rising edge, and again every 3 min while it lasts
         var now = System.getTimer();
-        if ((danger && (!wasDanger || now - lastVibeMs > 180000)) || (hereAlert && !wasHere)) {
-            buzz(danger);
+        if ((danger && (!wasDanger || now - lastVibeMs > 180000)) || hereLevel > wasLevel) {
+            buzz(danger || hereLevel >= 2);   // strong for a target at you or a red alert
             lastVibeMs = now;
         }
         wasDanger = danger;
-        wasHere = hereAlert;
+        wasLevel = hereLevel;
     }
 
     // the background reads this position; write only when it moved >1 km (flash wear)
@@ -163,8 +166,8 @@ class FieldView extends WatchUi.DataField {
         }
         var s = R.toFloat() / (rKm * 10);
 
-        if (hereAlert) {
-            dc.setColor(0x3A2A00, Graphics.COLOR_TRANSPARENT);
+        if (hereLevel > 0) {
+            dc.setColor(Kinds.alertTint(hereLevel), Graphics.COLOR_TRANSPARENT);
             dc.fillCircle(cx, cy, R);
         }
         dc.setColor(0x00553A, Graphics.COLOR_TRANSPARENT);
@@ -185,11 +188,11 @@ class FieldView extends WatchUi.DataField {
 
         dc.setColor(nearColor(), Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, h * 8 / 100, fBig, nearText(), Graphics.TEXT_JUSTIFY_CENTER);
-        if (hereAlert) {
-            dc.setColor(0xFFAA00, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, h * 8 / 100 + h * 65 / 1000, fSmall, "ТРИВОГА", Graphics.TEXT_JUSTIFY_CENTER);
+        if (hereLevel > 0) {
+            dc.setColor(Kinds.alertColor(hereLevel), Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, h * 8 / 100 + h * 65 / 1000, fSmall, Kinds.alertName(hereLevel), Graphics.TEXT_JUSTIFY_CENTER);
         }
-        var foot = ageText() + (loc.fromGps ? "" : " · дім");
+        var foot = ageText() + (loc.fromGps ? "" : " · " + (home[0] as String));
         dc.setColor(err != 0 ? 0xFF9900 : 0x808080, Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, h * 86 / 100, fSmall, foot, Graphics.TEXT_JUSTIFY_CENTER);
     }
@@ -199,7 +202,7 @@ class FieldView extends WatchUi.DataField {
         var cx = w / 2;
         dc.setColor(nearColor(), Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, h * 15 / 100, fBig, nearText(), Graphics.TEXT_JUSTIFY_CENTER);
-        dc.setColor(hereAlert ? 0xFFAA00 : 0x808080, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 58 / 100, fSmall, (hereAlert ? "ТРИВОГА · " : "") + ageText(), Graphics.TEXT_JUSTIFY_CENTER);
+        dc.setColor(hereLevel > 0 ? Kinds.alertColor(hereLevel) : 0x808080, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, h * 58 / 100, fSmall, (hereLevel > 0 ? (hereLevel >= 2 ? "ЧЕРВОНА · " : "ЖОВТА · ") : "") + ageText(), Graphics.TEXT_JUSTIFY_CENTER);
     }
 }
