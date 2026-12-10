@@ -13,6 +13,7 @@ class MapView extends WatchUi.View {
     private var m as Model;
     private var timer as Timer.Timer?;
     private var w = 454, h = 454, cx = 227, cy = 227, R = 200;
+    private var fLabel = Graphics.FONT_XTINY, fHead = Graphics.FONT_TINY, fSmall = Graphics.FONT_XTINY;
 
     function initialize(model as Model) {
         View.initialize();
@@ -25,6 +26,18 @@ class MapView extends WatchUi.View {
         cx = w / 2;
         cy = h / 2;
         R = cx - 26;
+        // scalable fonts: system XTINY is ~30 px on the 454 px AMOLED, too big for map labels
+        fLabel = font(h * 4 / 100);
+        fSmall = font(h * 4 / 100);
+        fHead = font(h * 55 / 1000);
+    }
+
+    private function font(px as Number) {
+        if (Graphics has :getVectorFont) {
+            var f = Graphics.getVectorFont({ :face => ["RobotoCondensedRegular", "RobotoRegular"], :size => px });
+            if (f != null) { return f; }
+        }
+        return Graphics.FONT_XTINY;
     }
 
     function onShow() as Void {
@@ -98,7 +111,7 @@ class MapView extends WatchUi.View {
                 if (!onScreen(x, y, 0)) { continue; }
                 dc.setColor(0x909090, Graphics.COLOR_TRANSPARENT);
                 dc.fillCircle(x, y, 2);
-                dc.drawText(x + 5, y - 12, Graphics.FONT_XTINY, c[0] as String, Graphics.TEXT_JUSTIFY_LEFT);
+                dc.drawText(x + 5, y - 10, fLabel, c[0] as String, Graphics.TEXT_JUSTIFY_LEFT);
             }
         }
     }
@@ -108,14 +121,12 @@ class MapView extends WatchUi.View {
         for (var i = 0; i < items.size(); i++) {
             var it = items[i] as Array;
             if (!ids.hasKey(it[0])) { continue; }
-            for (var j = 1; j < it.size(); j++) {
-                var r = it[j] as Array<Number>;
-                var n = r.size() / 2;
-                // fillPolygon is limited to 64 points on many devices — decimate
-                var step = 1 + (n - 1) / 64;
+            var fills = it[2] as Array;
+            for (var j = 0; j < fills.size(); j++) {
+                var r = fills[j] as Array<Number>;
                 var pts = [];
-                for (var k = 0; k < n; k += step) {
-                    pts.add([cx + ((r[2 * k] - ox) * s).toNumber(), cy - ((r[2 * k + 1] - oy) * s).toNumber()]);
+                for (var k = 0; k < r.size(); k += 2) {
+                    pts.add([cx + ((r[k] - ox) * s).toNumber(), cy - ((r[k + 1] - oy) * s).toNumber()]);
                 }
                 if (pts.size() >= 3) { dc.fillPolygon(pts); }
             }
@@ -125,9 +136,9 @@ class MapView extends WatchUi.View {
     private function strokeAll(dc as Dc, items as Array?, ox as Float, oy as Float, s as Float) as Void {
         if (items == null) { return; }
         for (var i = 0; i < items.size(); i++) {
-            var it = items[i] as Array;
-            for (var j = 1; j < it.size(); j++) {
-                var r = it[j] as Array<Number>;
+            var rings = (items[i] as Array)[1] as Array;
+            for (var j = 0; j < rings.size(); j++) {
+                var r = rings[j] as Array<Number>;
                 var n = r.size() / 2;
                 var px = cx + ((r[0] - ox) * s).toNumber();
                 var py = cy - ((r[1] - oy) * s).toNumber();
@@ -153,8 +164,10 @@ class MapView extends WatchUi.View {
         dc.drawCircle(cx, cy, R);
         dc.setColor(0x00AA70, Graphics.COLOR_TRANSPARENT);
         var r = m.radius();
-        dc.drawText(cx + 4, cy - R / 2 - 2, Graphics.FONT_XTINY, (r / 2).toString(), Graphics.TEXT_JUSTIFY_LEFT);
-        dc.drawText(cx + 4, cy - R - 2, Graphics.FONT_XTINY, r.toString() + " км", Graphics.TEXT_JUSTIFY_LEFT);
+        // labels on the lower-right diagonal, away from the header and footer
+        var d1 = (R * 0.354).toNumber(), d2 = (R * 0.707).toNumber();
+        dc.drawText(cx + d1 + 3, cy + d1 - 4, fSmall, (r / 2).toString(), Graphics.TEXT_JUSTIFY_LEFT);
+        dc.drawText(cx + d2 - 6, cy + d2 - 6, fSmall, r.toString() + " км", Graphics.TEXT_JUSTIFY_RIGHT);
     }
 
     // ---------- targets ----------
@@ -197,7 +210,7 @@ class MapView extends WatchUi.View {
         }
         var n = t[4] as Number;
         if (n > 1) {
-            dc.drawText(x + sz + 2, y - sz - 6, Graphics.FONT_XTINY, "×" + n, Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(x + sz + 2, y - sz - 8, fSmall, "×" + n, Graphics.TEXT_JUSTIFY_LEFT);
         }
         if ((t[7] as Boolean) && !weak) {
             dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
@@ -217,15 +230,16 @@ class MapView extends WatchUi.View {
     // ---------- text ----------
     private function drawHeader(dc as Dc, ts as Array) as Void {
         var n = m.nearest(ts);
-        var y = 36;
+        var y = h * 9 / 100;
         if (m.meAlert) {
             dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, y - 24, Graphics.FONT_XTINY, "ТРИВОГА", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(cx, y - h * 5 / 100, fSmall, "ТРИВОГА", Graphics.TEXT_JUSTIFY_CENTER);
         }
         if (n == null) {
             if (m.threats != null) {
+                backdrop(dc, "Поруч цілей немає", fHead, y);
                 dc.setColor(0x00CC66, Graphics.COLOR_TRANSPARENT);
-                dc.drawText(cx, y, Graphics.FONT_XTINY, "Поруч цілей немає", Graphics.TEXT_JUSTIFY_CENTER);
+                dc.drawText(cx, y, fHead, "Поруч цілей немає", Graphics.TEXT_JUSTIFY_CENTER);
             }
             return;
         }
@@ -234,10 +248,20 @@ class MapView extends WatchUi.View {
         var appr = t[7] as Boolean;
         dc.setColor(appr ? Graphics.COLOR_RED : Kinds.color(k), Graphics.COLOR_TRANSPARENT);
         var txt = Kinds.name(k) + " " + (t[6] as Float).toNumber() + " км " + compass(t[1] as Float, t[2] as Float);
-        dc.drawText(cx, y, Graphics.FONT_TINY, txt, Graphics.TEXT_JUSTIFY_CENTER);
+        backdrop(dc, txt, fHead, y);
+        dc.setColor(appr ? Graphics.COLOR_RED : Kinds.color(k), Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, y, fHead, txt, Graphics.TEXT_JUSTIFY_CENTER);
         if (appr) {
-            dc.drawText(cx, y + 28, Graphics.FONT_XTINY, "летить до вас", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(cx, y + h * 6 / 100, fSmall, "летить до вас", Graphics.TEXT_JUSTIFY_CENTER);
         }
+    }
+
+    // dark pill behind a centred text line so map content does not clash with it
+    private function backdrop(dc as Dc, txt as String, f, y as Number) as Void {
+        var tw = dc.getTextWidthInPixels(txt, f);
+        var th = dc.getFontHeight(f);
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(cx - tw / 2 - 8, y - 2, tw + 16, th + 4, 8);
     }
 
     private function compass(dx as Float, dy as Float) as String {
@@ -248,18 +272,21 @@ class MapView extends WatchUi.View {
     }
 
     private function drawFooter(dc as Dc) as Void {
-        var y = h - 52;
+        var y = h * 84 / 100;
         if (!m.status.equals("")) {
             dc.setColor(0xFF6666, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, y, Graphics.FONT_XTINY, m.status, Graphics.TEXT_JUSTIFY_CENTER);
-            y += 22;
+            dc.drawText(cx, y, fSmall, m.status, Graphics.TEXT_JUSTIFY_CENTER);
+            y += h * 45 / 1000;
         }
         var age = m.dataAgeS();
         if (age >= 0) {
             var old = age > 60 || m.stale;
             dc.setColor(old ? 0xFF9900 : 0x808080, Graphics.COLOR_TRANSPARENT);
             var a = age < 60 ? age + " с" : (age / 60) + " хв";
-            dc.drawText(cx, y, Graphics.FONT_XTINY, m.src + " · " + a, Graphics.TEXT_JUSTIFY_CENTER);
+            var line = m.src + " · " + a;
+            backdrop(dc, line, fSmall, y);
+            dc.setColor(old ? 0xFF9900 : 0x808080, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, y, fSmall, m.src + " · " + a, Graphics.TEXT_JUSTIFY_CENTER);
         }
     }
 }

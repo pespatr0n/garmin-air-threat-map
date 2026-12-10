@@ -57,7 +57,23 @@ function params(url) {
   return { lat, lon, r, px };
 }
 
-async function threats(p) {
+// Demo mode (local dev only): replay a recorded snapshot, with time running forward
+// from server start so targets keep moving on the watch.
+const START = Date.now();
+function demoThreats(p, demo) {
+  const t0 = demo.t * 1000;
+  const threats = demo.threats.threats.map((t) => neptun.normalizeThreat(t, t0)).filter(Boolean);
+  return encodeThreats({
+    groups: dedup(threats),
+    alerts: neptun.normalizeAlerts(demo.alerts),
+    ...p,
+    serverTime: t0 + (Date.now() - START),
+    attribution: neptun.attribution + ' (демо)',
+  });
+}
+
+async function threats(p, env) {
+  if (env.DEMO) return demoThreats(p, env.DEMO);
   const [th, al, jets] = await Promise.all([
     cached('nep:threats', 5_000, () => neptun.fetchThreats(fetchJson)),
     cached('nep:alerts', 15_000, () => neptun.fetchAlerts(fetchJson)),
@@ -88,7 +104,7 @@ export default {
     if (!p) return json({ error: 'lat/lon required (Ukraine)' }, 400);
 
     try {
-      if (url.pathname === '/v1/threats') return json(await threats(p), 200, { 'cache-control': 'no-store' });
+      if (url.pathname === '/v1/threats') return json(await threats(p, env), 200, { 'cache-control': 'no-store' });
       if (url.pathname === '/v1/geo')
         return json(encodeGeo({ ...p, raions: url.searchParams.get('raions') !== '0' }), 200, {
           'cache-control': 'public, max-age=86400',

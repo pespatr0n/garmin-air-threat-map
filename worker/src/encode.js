@@ -60,6 +60,7 @@ export function encodeThreats({ groups, alerts, lat, lon, r, serverTime, attribu
     });
 
   const vb = viewBox(lat, lon, r * 1.25);
+  const here = locate(lat, lon);
   const obSet = new Set(alerts.oblasts);
   const raSet = new Set(alerts.raions);
   return {
@@ -68,10 +69,38 @@ export function encodeThreats({ groups, alerts, lat, lon, r, serverTime, attribu
     r,
     src: attribution,
     stale: stale ? 1 : 0,
+    // 1 if the request point itself is under alert (its raion or its whole oblast)
+    me: here && (raSet.has(here.raion) || obSet.has(here.oblast)) ? 1 : 0,
     ao: OBLASTS.filter((o) => obSet.has(o.key) && intersects(o.bbox, vb)).map((o) => o.id),
     ar: RAIONS.filter((o) => raSet.has(o.key) && intersects(o.bbox, vb)).map((o) => o.id),
     g: items,
   };
+}
+
+function inRing(ring, la, lo) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+    const yi = ring[i], xi = ring[i + 1], yj = ring[j], xj = ring[j + 1];
+    if (yi > la !== yj > la && lo < ((xj - xi) * (la - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+// Holes are dropped from geo-data, so Kyiv oblast also "contains" Kyiv city: prefer the smallest match.
+function findIn(list, la, lo) {
+  const area = (o) => (o.bbox[2] - o.bbox[0]) * (o.bbox[3] - o.bbox[1]);
+  return list
+    .filter((o) => la >= o.bbox[0] && la <= o.bbox[2] && lo >= o.bbox[1] && lo <= o.bbox[3] && o.rings.some((r) => inRing(r, la, lo)))
+    .sort((a, b) => area(a) - area(b))[0];
+}
+
+/** Which raion / oblast contains the point (keys), or null outside Ukraine. */
+export function locate(lat, lon) {
+  const la = lat * 1e4, lo = lon * 1e4;
+  const ra = findIn(RAIONS, la, lo);
+  const ob = findIn(OBLASTS, la, lo);
+  if (!ra && !ob) return null;
+  return { raion: ra?.key, oblast: ob?.key };
 }
 
 /** Douglas–Peucker on a flat [x,y,x,y...] int array. */

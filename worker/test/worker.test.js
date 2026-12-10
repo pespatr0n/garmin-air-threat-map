@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { normalizeThreat } from '../src/sources/neptun.js';
 import { parseMessages, jetPlaces, applyJetHints, stem } from '../src/sources/kpszsu.js';
 import { dedup, distKm } from '../src/dedup.js';
-import { encodeThreats, encodeGeo, simplify } from '../src/encode.js';
+import { encodeThreats, encodeGeo, simplify, locate } from '../src/encode.js';
 
 const T0 = Date.parse('2026-12-09T22:27:30Z');
 const mk = (o) => ({
@@ -119,4 +119,12 @@ test('simplify keeps endpoints', () => {
 test('distKm sanity: Kyiv–Chernihiv ≈ 125 km', () => {
   const d = distKm({ lat: 50.45, lon: 30.52 }, { lat: 51.498, lon: 31.289 });
   assert.ok(d > 120 && d < 135, String(d));
+});
+
+test('locate: Kyiv centre is in Kyiv city, Bila Tserkva in Kyiv oblast', () => {
+  assert.equal(locate(50.45, 30.52)?.oblast, 'м. київ');
+  const bc = locate(49.81, 30.11);
+  assert.equal(bc?.oblast, 'київська');
+  assert.equal(bc?.raion, 'білоцерківський');
+  assert.equal(locate(52.5, 20.0), null);
 });
