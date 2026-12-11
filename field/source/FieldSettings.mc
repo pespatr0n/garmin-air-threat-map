@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Zaiats Andrii
 //
-// On-watch settings of the data field (Run → settings → data screens → this field → settings).
+// On-watch settings of the data field (activity → settings → data screens → this field → settings).
 // Separate apps can't read each other's storage on Garmin, so the field keeps its own copy.
 import Toybox.Application;
 import Toybox.Application.Properties;
@@ -27,7 +27,7 @@ module FieldSettings {
     }
 
     function build() as Array {
-        var menu = new WatchUi.Menu2({ :title => "Загрози (біг)" });
+        var menu = new WatchUi.Menu2({ :title => "Загрози поруч" });
         menu.addItem(new WatchUi.MenuItem("Локація", modeHint(mode()), :mode, null));
         menu.addItem(new WatchUi.MenuItem("Дім", homeName(), :home, null));
         return [menu, new FieldSettingsDelegate()];

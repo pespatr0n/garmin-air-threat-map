@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
     <strings>
-        <string id="AppName">Загрози (біг)</string>
+        <string id="AppName">Загрози поруч</string>
         <string id="LocModeTitle">Локація</string>
         <string id="LocAuto">Авто: GPS, якщо справжній</string>
         <string id="LocGps">GPS завжди</string>

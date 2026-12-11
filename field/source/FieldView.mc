@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Zaiats Andrii
 //
-// Running screen: a small radar around you (no borders: 128 KB limit), nearest target, alert,
+// Activity screen: a small radar around you (no borders: 128 KB limit), nearest target, alert,
 // data age. Vibrates when a target is flying at you within alertKm, or an alert starts here.
 import Toybox.Activity;
 import Toybox.Application.Properties;

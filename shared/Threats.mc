@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Zaiats Andrii
 //
-// Threat maths shared by the map app and the running data field.
+// Threat maths shared by the map app and the activity data field.
 // Wire item g = [kind, x, y, heading(-1), speedKmh, count, fixAgeS, updAgeS, flags], x/y in 0.1 km
 // east/north of the request point (tLat, tLon).
 import Toybox.Lang;

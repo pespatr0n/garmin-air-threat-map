@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Zaiats Andrii
 //
-// Data field for the stock Run activity. Garmin lets a data field fetch from the web only from a
+// Data field for any activity (run, ride, walk, hike…). Garmin lets a data field fetch from the web only from a
 // background service, at most every 5 minutes; between fetches targets are moved along their course.
 import Toybox.Application;
 import Toybox.Application.Storage;
