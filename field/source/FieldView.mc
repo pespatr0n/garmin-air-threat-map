@@ -36,6 +36,7 @@ class FieldView extends WatchUi.DataField {
     var savedLat = 0.0, savedLon = 0.0;
 
     var fBig, fSmall;
+    var fsBig = [] as Array, fsSmall = [] as Array;   // shrinking font lists for Txt.draw
 
     function initialize() {
         DataField.initialize();
@@ -71,6 +72,15 @@ class FieldView extends WatchUi.DataField {
         var big = h >= 200;
         fBig = Icons.font(big ? h * 6 / 100 : h * 30 / 100);
         fSmall = Icons.font(big ? h * 45 / 1000 : h * 20 / 100);
+        fsBig = Txt.sizes(big ? h * 6 / 100 : h * 30 / 100);
+        fsSmall = Txt.sizes(big ? h * 45 / 1000 : h * 20 / 100);
+    }
+
+    // centred line that fits its width: shrinks, then scrolls (one step per second in a field)
+    private function line(dc as Graphics.Dc, txt as String, fonts as Array, y as Number, col as Number) as Void {
+        var fh = dc.getFontHeight(fonts[0]);
+        dc.setColor(col, Graphics.COLOR_TRANSPARENT);
+        Txt.draw(dc, dc.getWidth() / 2, y, fonts, txt, Graphics.TEXT_JUSTIFY_CENTER, Txt.chord(dc, y, fh, 12));
     }
 
     // called about once a second during an activity
@@ -186,23 +196,18 @@ class FieldView extends WatchUi.DataField {
         }
         Icons.user(dc, cx, cy, loc.fromGps);
 
-        dc.setColor(nearColor(), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 8 / 100, fBig, nearText(), Graphics.TEXT_JUSTIFY_CENTER);
+        line(dc, nearText(), fsBig, h * 8 / 100, nearColor());
         if (hereLevel > 0) {
-            dc.setColor(Kinds.alertColor(hereLevel), Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, h * 8 / 100 + h * 65 / 1000, fSmall, Kinds.alertName(hereLevel), Graphics.TEXT_JUSTIFY_CENTER);
+            line(dc, Kinds.alertName(hereLevel), fsSmall, h * 8 / 100 + h * 65 / 1000, Kinds.alertColor(hereLevel));
         }
         var foot = ageText() + (loc.fromGps ? "" : " · " + (home[0] as String));
-        dc.setColor(err != 0 ? 0xFF9900 : 0x808080, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 86 / 100, fSmall, foot, Graphics.TEXT_JUSTIFY_CENTER);
+        line(dc, foot, fsSmall, h * 86 / 100, err != 0 ? 0xFF9900 : 0x808080);
     }
 
     // ---- small field: two lines of text ----
     private function drawCompact(dc as Graphics.Dc, w as Number, h as Number) as Void {
-        var cx = w / 2;
-        dc.setColor(nearColor(), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 15 / 100, fBig, nearText(), Graphics.TEXT_JUSTIFY_CENTER);
-        dc.setColor(hereLevel > 0 ? Kinds.alertColor(hereLevel) : 0x808080, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, h * 58 / 100, fSmall, (hereLevel > 0 ? (hereLevel >= 2 ? "ЧЕРВОНА · " : "ЖОВТА · ") : "") + ageText(), Graphics.TEXT_JUSTIFY_CENTER);
+        line(dc, nearText(), fsBig, h * 15 / 100, nearColor());
+        line(dc, (hereLevel > 0 ? (hereLevel >= 2 ? "ЧЕРВОНА · " : "ЖОВТА · ") : "") + ageText(),
+             fsSmall, h * 58 / 100, hereLevel > 0 ? Kinds.alertColor(hereLevel) : 0x808080);
     }
 }

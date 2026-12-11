@@ -14,6 +14,9 @@ class MapView extends WatchUi.View {
     private var timer as Timer.Timer?;
     private var w = 454, h = 454, cx = 227, cy = 227, R = 200;
     private var fLabel = Graphics.FONT_XTINY, fHead = Graphics.FONT_TINY, fSmall = Graphics.FONT_XTINY;
+    private var fsHead as Array = [], fsSmall as Array = [];   // shrinking font lists for Txt.draw
+    private var fast = false;   // redrawing quickly because a line is scrolling
+    private var ticks = 0;
 
     function initialize(model as Model) {
         View.initialize();
@@ -30,12 +33,23 @@ class MapView extends WatchUi.View {
         fLabel = Icons.font(h * 4 / 100);
         fSmall = Icons.font(h * 4 / 100);
         fHead = Icons.font(h * 55 / 1000);
+        fsHead = Txt.sizes(h * 55 / 1000);
+        fsSmall = Txt.sizes(h * 4 / 100);
     }
 
     function onShow() as Void {
         m.tick();
+        fast = false;
         timer = new Timer.Timer();
         timer.start(method(:onTimer), 1000, true);
+    }
+
+    // 1 s normally; 150 ms while some text is scrolling (model still ticks about once a second)
+    private function setFast(on as Boolean) as Void {
+        if (on == fast || timer == null) { return; }
+        fast = on;
+        timer.stop();
+        timer.start(method(:onTimer), on ? 150 : 1000, true);
     }
 
     function onHide() as Void {
@@ -44,7 +58,8 @@ class MapView extends WatchUi.View {
     }
 
     function onTimer() as Void {
-        m.tick();
+        ticks++;
+        if (!fast || ticks % 7 == 0) { m.tick(); }
         WatchUi.requestUpdate();
     }
 
@@ -54,6 +69,7 @@ class MapView extends WatchUi.View {
     function onUpdate(dc as Dc) as Void {
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
+        Txt.scrolling = false;
         if (dc has :setAntiAlias) { dc.setAntiAlias(true); }
         var s = scale();
 
@@ -72,6 +88,7 @@ class MapView extends WatchUi.View {
         drawMe(dc);
         drawHeader(dc, ts);
         drawFooter(dc);
+        setFast(Txt.scrolling);
     }
 
     // ---------- geography ----------
@@ -184,36 +201,37 @@ class MapView extends WatchUi.View {
         var n = m.nearest(ts);
         var y = h * 9 / 100;
         if (m.meLevel > 0) {
-            dc.setColor(Kinds.alertColor(m.meLevel), Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, y - h * 5 / 100, fSmall, Kinds.alertName(m.meLevel), Graphics.TEXT_JUSTIFY_CENTER);
+            text(dc, Kinds.alertName(m.meLevel), fsSmall, y - h * 5 / 100, Kinds.alertColor(m.meLevel), false);
         }
         if (n == null) {
             if (m.threats != null) {
-                backdrop(dc, "Поруч цілей немає", fHead, y);
-                dc.setColor(0x00CC66, Graphics.COLOR_TRANSPARENT);
-                dc.drawText(cx, y, fHead, "Поруч цілей немає", Graphics.TEXT_JUSTIFY_CENTER);
+                text(dc, "Поруч цілей немає", fsHead, y, 0x00CC66, true);
             }
             return;
         }
         var t = n as Array;
         var k = t[0] as Number;
         var appr = t[7] as Boolean;
-        dc.setColor(appr ? Graphics.COLOR_RED : Kinds.color(k), Graphics.COLOR_TRANSPARENT);
+        var col = appr ? Graphics.COLOR_RED : Kinds.color(k);
         var txt = Kinds.name(k) + " " + (t[6] as Float).toNumber() + " км " + compass(t[1] as Float, t[2] as Float);
-        backdrop(dc, txt, fHead, y);
-        dc.setColor(appr ? Graphics.COLOR_RED : Kinds.color(k), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, y, fHead, txt, Graphics.TEXT_JUSTIFY_CENTER);
+        text(dc, txt, fsHead, y, col, true);
         if (appr) {
-            dc.drawText(cx, y + h * 6 / 100, fSmall, "летить до вас", Graphics.TEXT_JUSTIFY_CENTER);
+            text(dc, "летить до вас", fsSmall, y + h * 6 / 100, col, false);
         }
     }
 
-    // dark pill behind a centred text line so map content does not clash with it
-    private function backdrop(dc as Dc, txt as String, f, y as Number) as Void {
-        var tw = dc.getTextWidthInPixels(txt, f);
-        var th = dc.getFontHeight(f);
-        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
-        dc.fillRoundedRectangle(cx - tw / 2 - 8, y - 2, tw + 16, th + 4, 8);
+    // one centred line that fits the round screen at its height: shrinks, then scrolls.
+    // pill: dark backdrop so map content does not clash with it
+    private function text(dc as Dc, txt as String, fonts as Array, y as Number, col as Number, pill as Boolean) as Void {
+        var fh = dc.getFontHeight(fonts[0]);
+        var maxW = Txt.chord(dc, y, fh, 18);
+        if (pill) {
+            var tw = Txt.measure(dc, fonts, txt, maxW);
+            dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+            dc.fillRoundedRectangle(cx - tw / 2 - 8, y - 2, tw + 16, fh + 4, 8);
+        }
+        dc.setColor(col, Graphics.COLOR_TRANSPARENT);
+        Txt.draw(dc, cx, y, fonts, txt, Graphics.TEXT_JUSTIFY_CENTER, maxW);
     }
 
     private function compass(dx as Float, dy as Float) as String {
@@ -226,24 +244,17 @@ class MapView extends WatchUi.View {
     private function drawFooter(dc as Dc) as Void {
         var y = h * 875 / 1000;
         if (!m.status.equals("")) {
-            dc.setColor(0xFF6666, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, y - h * 45 / 1000, fSmall, m.status, Graphics.TEXT_JUSTIFY_CENTER);
+            text(dc, m.status, fsSmall, y - h * 45 / 1000, 0xFF6666, true);
         } else if (!m.hasFix) {
             // map is centred on home, not on GPS: say so, and why
             var note = "Дім: " + (m.home[0] as String) + (m.locNote.equals("") ? "" : " (" + m.locNote + ")");
-            backdrop(dc, note, fSmall, y - h * 45 / 1000);
-            dc.setColor(m.locNote.equals("") ? 0x808080 : 0xFF9900, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, y - h * 45 / 1000, fSmall, note, Graphics.TEXT_JUSTIFY_CENTER);
+            text(dc, note, fsSmall, y - h * 45 / 1000, m.locNote.equals("") ? 0x808080 : 0xFF9900, true);
         }
         var age = m.dataAgeS();
         if (age >= 0) {
             var old = age > 60 || m.stale;
-            dc.setColor(old ? 0xFF9900 : 0x808080, Graphics.COLOR_TRANSPARENT);
             var a = age < 60 ? age + " с" : (age / 60) + " хв";
-            var line = m.src + " · " + a;
-            backdrop(dc, line, fSmall, y);
-            dc.setColor(old ? 0xFF9900 : 0x808080, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, y, fSmall, m.src + " · " + a, Graphics.TEXT_JUSTIFY_CENTER);
+            text(dc, m.src + " · " + a, fsSmall, y, old ? 0xFF9900 : 0x808080, true);
         }
     }
 }

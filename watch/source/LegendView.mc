@@ -4,12 +4,15 @@
 // Legend: what the map symbols mean. Page 0: icon shapes, page 1: colours.
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Timer;
 import Toybox.WatchUi;
 
 class LegendView extends WatchUi.View {
     var page as Number = 0;
     const PAGES = 2;
     private var fRow, fHead;
+    private var fsRow as Array = [];
+    private var timer as Timer.Timer?;
 
     function initialize() {
         View.initialize();
@@ -19,9 +22,25 @@ class LegendView extends WatchUi.View {
         var h = dc.getHeight();
         fRow = Icons.font(h * 42 / 1000);
         fHead = Icons.font(h * 5 / 100);
+        fsRow = Txt.sizes(h * 42 / 1000);
+    }
+
+    // redraw only while a row is scrolling
+    function onShow() as Void {
+        timer = new Timer.Timer();
+        timer.start(method(:onTimer), 150, true);
+    }
+
+    function onHide() as Void {
+        if (timer != null) { timer.stop(); timer = null; }
+    }
+
+    function onTimer() as Void {
+        if (Txt.scrolling) { WatchUi.requestUpdate(); }
     }
 
     function onUpdate(dc as Dc) as Void {
+        Txt.scrolling = false;
         var w = dc.getWidth(), h = dc.getHeight();
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
@@ -82,7 +101,10 @@ class LegendView extends WatchUi.View {
 
     private function row(dc as Dc, x as Number, y as Number, text as String) as Void {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, y, fRow, text, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        // right edge of the round screen at this row, minus a margin
+        var fh = dc.getFontHeight(fRow);
+        var maxW = dc.getWidth() / 2 + Txt.chord(dc, y - fh / 2, fh, 10) / 2 - x;
+        Txt.draw(dc, x, y, fsRow, text, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER, maxW);
     }
 
     private function swatch(dc as Dc, x as Number, y as Number, col as Number) as Void {

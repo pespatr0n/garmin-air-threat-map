@@ -287,16 +287,18 @@ class Model {
     // nearest target that is not weak/advisory/area-only, or null
     function nearest(ts as Array) as Array? { return Threats.nearest(ts); }
 
+    // nearest target in a few words; the alert level is stored apart ("sumA") so the glance
+    // can show it on its own line
     function summary() as String {
         var n = nearest(targets());
-        var s = meLevel > 0 ? Kinds.alertName(meLevel) + " · " : "";
-        if (n == null) { return s + "Поруч цілей немає"; }
+        if (n == null) { return "Поруч цілей немає"; }
         var t = n as Array;
-        return s + Kinds.name(t[0] as Number) + " " + (t[6] as Float).toNumber() + " км" + ((t[7] as Boolean) ? " ↘ до вас" : "");
+        return Kinds.name(t[0] as Number) + " " + (t[6] as Float).toNumber() + " км" + ((t[7] as Boolean) ? " ↘ до вас" : "");
     }
 
     private function saveSummary() as Void {
         Application.Storage.setValue("sum", summary());
+        Application.Storage.setValue("sumA", meLevel);
         Application.Storage.setValue("sumT", Time.now().value());
     }
 }

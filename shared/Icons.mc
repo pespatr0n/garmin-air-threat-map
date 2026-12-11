@@ -60,10 +60,6 @@ module Icons {
 
     // scalable font with a safe fallback
     function font(px as Number) {
-        if (Graphics has :getVectorFont) {
-            var f = Graphics.getVectorFont({ :face => ["RobotoCondensedRegular", "RobotoRegular"], :size => px });
-            if (f != null) { return f; }
-        }
-        return Graphics.FONT_XTINY;
+        return Txt.font(px);
     }
 }
