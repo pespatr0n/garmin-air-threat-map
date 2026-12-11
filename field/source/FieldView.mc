@@ -200,7 +200,7 @@ class FieldView extends WatchUi.DataField {
         if (hereLevel > 0) {
             line(dc, Kinds.alertName(hereLevel), fsSmall, h * 8 / 100 + h * 65 / 1000, Kinds.alertColor(hereLevel));
         }
-        var foot = ageText() + (loc.fromGps ? "" : " · " + (home[0] as String));
+        var foot = ageText() + (loc.fromGps ? "" : " · " + (loc.fromLast ? "ост. GPS" : home[0] as String));
         line(dc, foot, fsSmall, h * 86 / 100, err != 0 ? 0xFF9900 : 0x808080);
     }
 

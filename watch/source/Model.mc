@@ -21,6 +21,9 @@ class Model {
     var lat = 50.45;
     var lon = 30.52;
     var hasFix = false;       // true when lat/lon come from GPS
+    var fromLast = false;     // GPS rejected or lost: using the last trusted fix
+    var declineT = -1;        // the user said "no, I'm not there" at this time…
+    var declineLat = 0.0, declineLon = 0.0;   // …about a fix here
 
     // location source (LocFilter.AUTO / GPS / HOME), see shared/LocFilter.mc
     var locMode = LocFilter.AUTO;
@@ -79,6 +82,7 @@ class Model {
         lat = loc.lat;
         lon = loc.lon;
         hasFix = loc.fromGps;
+        fromLast = loc.fromLast;
         locNote = loc.note;
     }
 
@@ -99,6 +103,41 @@ class Model {
         if (!loc.trustedFresh()) { return false; }
         setHome("Тут", loc.goodLat, loc.goodLon);
         return true;
+    }
+
+    // a GPS jump has lasted a while: ask "are you there?", unless the user already said no
+    // to a fix near this one in the last 30 min
+    function shouldAsk() as Boolean {
+        if (locMode == LocFilter.HOME || !loc.jumpToAsk()) { return false; }
+        return declineT < 0 || Time.now().value() - declineT > 1800
+            || LocFilter.distKm(loc.rawLat, loc.rawLon, declineLat, declineLon) > loc.RECOVER_KM;
+    }
+
+    // "GPS: Харків (12 км), 410 км від останньої точки"
+    function jumpText() as String {
+        var best = null as Array?;
+        var bd = 0.0;
+        for (var i = 0; i < Cities.LIST.size(); i++) {
+            var c = Cities.LIST[i] as Array;
+            var d = LocFilter.distKm(loc.rawLat, loc.rawLon, (c[1] as Float), (c[2] as Float));
+            if (best == null || d < bd) { best = c; bd = d; }
+        }
+        var where = (best == null || bd > 60) ? loc.rawLat.format("%.2f") + ", " + loc.rawLon.format("%.2f")
+            : (best[0] as String) + (bd < 5 ? "" : " (" + bd.toNumber() + " км)");
+        var far = LocFilter.distKm(loc.rawLat, loc.rawLon, loc.goodLat, loc.goodLon).toNumber();
+        return "GPS: " + where + "\n" + far + " км від останньої точки.\nВи там?";
+    }
+
+    function answerJump(yes as Boolean) as Void {
+        if (yes) {
+            loc.trust();
+            declineT = -1;
+        } else {
+            declineT = Time.now().value();
+            declineLat = loc.rawLat;
+            declineLon = loc.rawLon;
+        }
+        useLocation();
     }
 
     function radius() as Number { return RADII[ri]; }

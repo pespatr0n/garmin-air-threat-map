@@ -59,7 +59,13 @@ class MapView extends WatchUi.View {
 
     function onTimer() as Void {
         ticks++;
-        if (!fast || ticks % 7 == 0) { m.tick(); }
+        if (!fast || ticks % 7 == 0) {
+            m.tick();
+            if (m.shouldAsk()) {
+                WatchUi.pushView(new WatchUi.Confirmation(m.jumpText()), new JumpDelegate(m), WatchUi.SLIDE_UP);
+                return;
+            }
+        }
         WatchUi.requestUpdate();
     }
 
@@ -247,7 +253,8 @@ class MapView extends WatchUi.View {
             text(dc, m.status, fsSmall, y - h * 45 / 1000, 0xFF6666, true);
         } else if (!m.hasFix) {
             // map is centred on home, not on GPS: say so, and why
-            var note = "Дім: " + (m.home[0] as String) + (m.locNote.equals("") ? "" : " (" + m.locNote + ")");
+            var note = (m.fromLast ? "Остання точка GPS" : "Дім: " + (m.home[0] as String))
+                + (m.locNote.equals("") ? "" : " (" + m.locNote + ")");
             text(dc, note, fsSmall, y - h * 45 / 1000, m.locNote.equals("") ? 0x808080 : 0xFF9900, true);
         }
         var age = m.dataAgeS();
