@@ -164,10 +164,21 @@ class FieldView extends WatchUi.DataField {
         return a < 60 ? "щойно" : (a / 60) + " хв тому";
     }
 
+    // where the radar centre is, and where that point came from: a spoofed or missing GPS
+    // must not leave you guessing whose sky you are looking at
+    private function srcText() as String {
+        return loc.fromGps ? "GPS" : (loc.fromLast ? "ост. GPS" : "дім");
+    }
+
+    // not your live GPS: orange, so it stands out
+    private function placeColor() as Number {
+        return loc.fromGps ? 0xCCCCCC : 0xFF9900;
+    }
+
     // ---- full-screen layout ----
     private function drawRadar(dc as Graphics.Dc, w as Number, h as Number) as Void {
         var cx = w / 2, cy = h / 2;
-        var R = (w < h ? w : h) * 36 / 100;
+        var R = (w < h ? w : h) * 34 / 100;
         // pick the scale that fits the nearest target
         var rKm = 25;
         if (near != null) {
@@ -200,14 +211,17 @@ class FieldView extends WatchUi.DataField {
         if (hereLevel > 0) {
             line(dc, Kinds.alertName(hereLevel), fsSmall, h * 8 / 100 + h * 65 / 1000, Kinds.alertColor(hereLevel));
         }
-        var foot = ageText() + (loc.fromGps ? "" : " · " + (loc.fromLast ? "ост. GPS" : home[0] as String));
-        line(dc, foot, fsSmall, h * 86 / 100, err != 0 ? 0xFF9900 : 0x808080);
+        line(dc, Cities.near(loc.lat, loc.lon), fsSmall, h * 855 / 1000, placeColor());
+        line(dc, ageText() + " · " + srcText(), fsSmall, h * 905 / 1000, err != 0 ? 0xFF9900 : 0x808080);
     }
 
     // ---- small field: two lines of text ----
     private function drawCompact(dc as Graphics.Dc, w as Number, h as Number) as Void {
         line(dc, nearText(), fsBig, h * 15 / 100, nearColor());
-        line(dc, (hereLevel > 0 ? (hereLevel >= 2 ? "ЧЕРВОНА · " : "ЖОВТА · ") : "") + ageText(),
-             fsSmall, h * 58 / 100, hereLevel > 0 ? Kinds.alertColor(hereLevel) : 0x808080);
+        // no room for both: the place, unless the data itself is broken
+        var alert = hereLevel > 0 ? (hereLevel >= 2 ? "ЧЕРВОНА · " : "ЖОВТА · ") : "";
+        var info = err != 0 ? ageText() : Cities.near(loc.lat, loc.lon);
+        line(dc, alert + info, fsSmall, h * 58 / 100,
+             hereLevel > 0 ? Kinds.alertColor(hereLevel) : (err != 0 ? 0xFF9900 : placeColor()));
     }
 }

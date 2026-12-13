@@ -115,15 +115,10 @@ class Model {
 
     // "GPS: Харків (12 км), 410 км від останньої точки"
     function jumpText() as String {
-        var best = null as Array?;
-        var bd = 0.0;
-        for (var i = 0; i < Cities.LIST.size(); i++) {
-            var c = Cities.LIST[i] as Array;
-            var d = LocFilter.distKm(loc.rawLat, loc.rawLon, (c[1] as Float), (c[2] as Float));
-            if (best == null || d < bd) { best = c; bd = d; }
-        }
-        var where = (best == null || bd > 60) ? loc.rawLat.format("%.2f") + ", " + loc.rawLon.format("%.2f")
-            : (best[0] as String) + (bd < 5 ? "" : " (" + bd.toNumber() + " км)");
+        var n = Cities.nearest(loc.rawLat, loc.rawLon);
+        var bd = n[1] as Float;
+        var where = bd > 60 ? loc.rawLat.format("%.2f") + ", " + loc.rawLon.format("%.2f")
+            : (n[0] as String) + (bd < 5 ? "" : " (" + bd.toNumber() + " км)");
         var far = LocFilter.distKm(loc.rawLat, loc.rawLon, loc.goodLat, loc.goodLon).toNumber();
         return "GPS: " + where + "\n" + far + " км від останньої точки.\nВи там?";
     }

@@ -3,6 +3,7 @@
 //
 // Home-location choices for the map app and the data field.
 import Toybox.Lang;
+import Toybox.Math;
 
 module Cities {
     // oblast centres + Kyiv suburbs (same list as the Worker's CITIES), [name, lat, lon]
@@ -17,4 +18,23 @@ module Cities {
         ["Харків", 49.994, 36.23], ["Херсон", 46.635, 32.617], ["Хмельницький", 49.422, 26.987],
         ["Черкаси", 49.444, 32.06], ["Чернівці", 48.292, 25.936], ["Чернігів", 51.498, 31.289]
     ];
+
+    // [name, distKm] of the list city closest to a point
+    function nearest(lat as Float, lon as Float) as Array {
+        var best = LIST[0] as Array;
+        var bd = -1.0;
+        for (var i = 0; i < LIST.size(); i++) {
+            var c = LIST[i] as Array;
+            var d = LocFilter.distKm(lat, lon, (c[1] as Float), (c[2] as Float));
+            if (bd < 0 || d < bd) { best = c; bd = d; }
+        }
+        return [best[0], bd];
+    }
+
+    // "Київ" when within 5 km, otherwise "Бровари, 8 км"
+    function near(lat as Float, lon as Float) as String {
+        var n = nearest(lat, lon);
+        var d = (n[1] as Float).toNumber();
+        return d < 5 ? n[0] as String : (n[0] as String) + ", " + d + " км";
+    }
 }
