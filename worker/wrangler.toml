@@ -12,9 +12,8 @@ compatibility_date = "2026-12-01"
 [triggers]
 crons = ["*/5 * * * *"]
 
-# KV for the monitoring state and for "sent once per 30 min" marks. Create it with
-#   npx wrangler kv namespace create STATE
-# and uncomment with the id it prints (the id is not a secret). Without it no outage alerts.
-# [[kv_namespaces]]
-# binding = "STATE"
-# id = "<id>"
+# KV for the monitoring state and for "sent once per 30 min" marks
+# (created with  npx wrangler kv namespace create STATE; the id is not a secret).
+[[kv_namespaces]]
+binding = "STATE"
+id = "c1139af90eea40ca8d69d1c1a42aed7a"
