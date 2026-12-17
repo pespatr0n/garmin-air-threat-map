@@ -211,7 +211,7 @@ class MapView extends WatchUi.View {
         }
         if (n == null) {
             if (m.threats != null) {
-                text(dc, "Поруч цілей немає", fsHead, y, 0x00CC66, true);
+                text(dc, m.noneText(), fsHead, y, 0x00CC66, true);
             }
             return;
         }

@@ -14,6 +14,8 @@ import Toybox.Time;
 
 class Model {
     const RADII = [25, 50, 100, 200] as Array<Number>;
+    // the banner and the glance always speak about this radius, whatever the zoom (same as the field)
+    const NEAR_KM = 100;
     const THREATS_EVERY_MS = 10000;
 
     var ri = 2;               // index into RADII
@@ -137,11 +139,15 @@ class Model {
 
     function radius() as Number { return RADII[ri]; }
 
+    // radius asked from the server: never less than NEAR_KM
+    function fetchR() as Number { return radius() > NEAR_KM ? radius() : NEAR_KM; }
+
     function zoom(delta as Number) as Void {
         var n = ri + delta;
         if (n >= 0 && n < RADII.size()) {
+            var was = fetchR();
             ri = n;
-            lastFetchMs = -100000; // refetch: radius filter changes on the server
+            if (fetchR() != was) { lastFetchMs = -100000; } // refetch: the server filters by radius
         }
     }
 
@@ -197,7 +203,7 @@ class Model {
         tLatPending = q(lat).toFloat();
         tLonPending = q(lon).toFloat();
         Communications.makeWebRequest(baseUrl() + "/v1/threats",
-            { "lat" => q(lat), "lon" => q(lon), "r" => radius() },
+            { "lat" => q(lat), "lon" => q(lon), "r" => fetchR() },
             { :method => Communications.HTTP_REQUEST_METHOD_GET, :headers => headers(),
               :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON },
             method(:onThreats));
@@ -318,14 +324,21 @@ class Model {
         return Threats.project(threats, tLat, tLon, lat, lon, (System.getTimer() - threatsRecvMs) / 1000.0);
     }
 
-    // nearest target that is not weak/advisory/area-only, or null
-    function nearest(ts as Array) as Array? { return Threats.nearest(ts); }
+    // nearest target within NEAR_KM that is not weak/advisory/area-only, or null.
+    // Farther targets (zoomed out to 200 km) are drawn but never named, so the text does not
+    // change with the zoom.
+    function nearest(ts as Array) as Array? {
+        var n = Threats.nearest(ts);
+        return (n != null && ((n as Array)[6] as Float) <= NEAR_KM) ? n : null;
+    }
+
+    function noneText() as String { return "До " + NEAR_KM + " км цілей немає"; }
 
     // nearest target in a few words; the alert level is stored apart ("sumA") so the glance
     // can show it on its own line
     function summary() as String {
         var n = nearest(targets());
-        if (n == null) { return "Поруч цілей немає"; }
+        if (n == null) { return noneText(); }
         var t = n as Array;
         return Kinds.name(t[0] as Number) + " " + (t[6] as Float).toNumber() + " км" + ((t[7] as Boolean) ? " ↘ до вас" : "");
     }
