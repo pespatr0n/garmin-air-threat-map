@@ -73,7 +73,7 @@ class AirGlanceView extends WatchUi.GlanceView {
             col = line.find("до вас") != null ? 0xFF4444 : (line.find("немає") != null ? 0x00CC66 : 0xFFAA00);
             line = line + " · " + ago(min);
         } else if (min >= 0) {
-            line = "Дані " + ago(min) + " · відкрийте";
+            line = "Дані " + ago(min) + " · відкрийте для оновлення";
         }
         dc.setColor(col, Graphics.COLOR_TRANSPARENT);
         Txt.draw(dc, 0, h / 2, fonts, line, Graphics.TEXT_JUSTIFY_LEFT, w);
