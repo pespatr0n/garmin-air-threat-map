@@ -6,11 +6,22 @@ compatibility_date = "2026-12-01"
 #   API_KEY   shared key of the watch apps
 #   TG_TOKEN  Telegram bot token from @BotFather   } monitoring messages to the owner;
 #   TG_CHAT   your Telegram chat id                } without them nothing is sent
+#   ID_SALT   salt for hashing device ids in the statistics
+#   CF_API_TOKEN  Cloudflare API token with "Account Analytics: Read", for /today, /week and the report
 # For local dev put them into worker/.dev.vars (git-ignored) or leave unset.
 
-# Probe the upstreams every 5 minutes and report outages (src/health.js).
+# Probe the upstreams every 5 minutes and report outages (src/health.js);
+# daily report at 09:00 Kyiv: 07:00 UTC in winter, 06:00 in summer, the Worker picks the right one.
 [triggers]
-crons = ["*/5 * * * *"]
+crons = ["*/5 * * * *", "0 6,7 * * *"]
+
+# Usage statistics (src/analytics.js). Reading them needs CF_API_TOKEN (secret) and this account id.
+[[analytics_engine_datasets]]
+binding = "AE"
+dataset = "airmap_requests"
+
+[vars]
+CF_ACCOUNT_ID = "c6974c9bdcf142e499347b2c6bf9b483"  # not a secret: it only names the account
 
 # KV for the monitoring state and for "sent once per 30 min" marks
 # (created with  npx wrangler kv namespace create STATE; the id is not a secret).
