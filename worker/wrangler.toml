@@ -2,5 +2,19 @@ name = "air-threat-map"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 
-# Secret, set with:  npx wrangler secret put API_KEY
-# For local dev put API_KEY=... into worker/.dev.vars (git-ignored) or leave unset.
+# Secrets, set with  npx wrangler secret put <NAME>  (never in this file):
+#   API_KEY   shared key of the watch apps
+#   TG_TOKEN  Telegram bot token from @BotFather   } monitoring messages to the owner;
+#   TG_CHAT   your Telegram chat id                } without them nothing is sent
+# For local dev put them into worker/.dev.vars (git-ignored) or leave unset.
+
+# Probe the upstreams every 5 minutes and report outages (src/health.js).
+[triggers]
+crons = ["*/5 * * * *"]
+
+# KV for the monitoring state and for "sent once per 30 min" marks. Create it with
+#   npx wrangler kv namespace create STATE
+# and uncomment with the id it prints (the id is not a secret). Without it no outage alerts.
+# [[kv_namespaces]]
+# binding = "STATE"
+# id = "<id>"

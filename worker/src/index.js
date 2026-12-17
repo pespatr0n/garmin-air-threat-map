@@ -6,11 +6,15 @@
 //   GET /v1/geo?lat=50.45&lon=30.52&r=100&px=454 → borders for the same view (static, cache it)
 //   GET /health
 // Auth: if API_KEY secret is set, require header `x-key` (or ?key=) to match.
+// Monitoring: every 5 min a Cron Trigger probes the upstreams (health.js); request errors and
+// upstream outages go to the owner's Telegram (notify.js). Needs TG_TOKEN, TG_CHAT and KV STATE.
 
 import * as neptun from './sources/neptun.js';
 import * as kpszsu from './sources/kpszsu.js';
 import { dedup } from './dedup.js';
 import { encodeThreats, encodeGeo } from './encode.js';
+import * as notify from './notify.js';
+import * as health from './health.js';
 
 // Per-isolate memory cache. The Cache API is a no-op on *.workers.dev, and this also
 // keeps us within NEPTUN's "≤ 1 request / 5 s" rule per isolate.
@@ -91,7 +95,7 @@ async function threats(p, env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === '/health') return json({ ok: true });
 
@@ -110,8 +114,18 @@ export default {
           'cache-control': 'public, max-age=86400',
         });
     } catch (e) {
+      // one message per path per 30 min, sent after the watch got its answer
+      ctx?.waitUntil(notify.once(env, 'err:' + url.pathname, `❗ Помилка ${url.pathname}: ${notify.errText(e)}`));
       return json({ error: 'upstream', detail: String(e.message || e) }, 502);
     }
     return json({ error: 'not found' }, 404);
+  },
+
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(
+      health
+        .check(env, { json: fetchJson, text: fetchText }, (m) => notify.send(env, m))
+        .catch((e) => notify.once(env, 'err:cron', `❗ Помилка перевірки сервера: ${notify.errText(e)}`)),
+    );
   },
 };
