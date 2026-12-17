@@ -165,9 +165,17 @@ class Model {
         return (u == null) ? "" : u as String;
     }
 
+    // x-app / x-dev feed the server statistics; the server keeps only a salted hash of the id
+    // (Garmin gives every app its own id, so the map and the field count separately)
+    const APP = "map/1";
+
     function headers() as Dictionary {
+        var h = { "x-app" => APP } as Dictionary;
         var k = Application.Properties.getValue("apiKey");
-        return (k != null && !(k as String).equals("")) ? { "x-key" => k } : {};
+        if (k != null && !(k as String).equals("")) { h["x-key"] = k; }
+        var id = System.getDeviceSettings().uniqueIdentifier;
+        if (id != null) { h["x-dev"] = id; }
+        return h;
     }
 
     // coarse position (≈1 km) — the server never needs more

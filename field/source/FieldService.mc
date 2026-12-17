@@ -25,7 +25,11 @@ class FieldService extends System.ServiceDelegate {
         if (p instanceof Array && p.size() == 2) { la = p[0]; lo = p[1]; }
         var url = Properties.getValue("workerUrl");
         var key = Properties.getValue("apiKey");
-        var hdr = (key != null && !key.equals("")) ? { "x-key" => key } : {};
+        // x-app / x-dev feed the server statistics; the server keeps only a salted hash of the id
+        var hdr = { "x-app" => "field/1" };
+        if (key != null && !key.equals("")) { hdr["x-key"] = key; }
+        var id = System.getDeviceSettings().uniqueIdentifier;
+        if (id != null) { hdr["x-dev"] = id; }
         Communications.makeWebRequest((url == null ? "" : url) + "/v1/threats",
             { "lat" => la.format("%.2f"), "lon" => lo.format("%.2f"), "r" => RADIUS_KM },
             { :method => Communications.HTTP_REQUEST_METHOD_GET, :headers => hdr,
