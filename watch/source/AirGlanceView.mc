@@ -3,6 +3,8 @@
 //
 // Glance, two lines: the alert where you are (or the app name), then the last summary saved
 // by the map ("Реактивний 18 км ↘ до вас") and its age. Long lines shrink, then scroll.
+// The glance cannot refresh itself: once the summary is older than STALE_MIN it shows only its
+// age, so an old "no alert" is never mistaken for the current state.
 import Toybox.Application;
 import Toybox.Graphics;
 import Toybox.Lang;
@@ -12,6 +14,8 @@ import Toybox.WatchUi;
 
 (:glance)
 class AirGlanceView extends WatchUi.GlanceView {
+    const STALE_MIN = 15;
+
     private var timer as Timer.Timer?;
     private var fonts as Array = [Graphics.FONT_GLANCE];
 
@@ -49,7 +53,9 @@ class AirGlanceView extends WatchUi.GlanceView {
         var sum = Application.Storage.getValue("sum");
         var at = Application.Storage.getValue("sumT");
         var lv = Application.Storage.getValue("sumA");
-        var level = lv instanceof Number ? lv : 0;
+        var min = at instanceof Number ? (Time.now().value() - at) / 60 : -1;
+        var fresh = sum != null && min >= 0 && min < STALE_MIN;
+        var level = (fresh && lv instanceof Number) ? lv : 0;
 
         var top = "КАРТА ЗАГРОЗ";
         var topCol = Graphics.COLOR_WHITE;
@@ -62,15 +68,20 @@ class AirGlanceView extends WatchUi.GlanceView {
 
         var line = "Відкрийте, щоб оновити";
         var col = 0xAAAAAA;
-        if (sum != null && at != null) {
-            var min = (Time.now().value() - (at as Number)) / 60;
+        if (fresh) {
             line = sum as String;
             col = line.find("до вас") != null ? 0xFF4444 : (line.find("немає") != null ? 0x00CC66 : 0xFFAA00);
-            if (min > 0) {
-                line = line + " · " + (min < 60 ? min + " хв" : (min < 1440 ? (min / 60) + " год" : (min / 1440) + " дн"));
-            }
+            line = line + " · " + ago(min);
+        } else if (min >= 0) {
+            line = "Дані " + ago(min) + " · відкрийте";
         }
         dc.setColor(col, Graphics.COLOR_TRANSPARENT);
         Txt.draw(dc, 0, h / 2, fonts, line, Graphics.TEXT_JUSTIFY_LEFT, w);
+    }
+
+    // "щойно", "5 хв тому", "18 год тому", "2 дн тому"
+    function ago(min as Number) as String {
+        if (min < 1) { return "щойно"; }
+        return (min < 60 ? min + " хв" : (min < 1440 ? (min / 60) + " год" : (min / 1440) + " дн")) + " тому";
     }
 }
