@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import worker from '../src/index.js';
-import { deviceHash, appOf, statsSql, stats, report } from '../src/analytics.js';
+import { deviceHash, appOf, statsSql, stats, report, plural } from '../src/analytics.js';
 import * as kyiv from '../src/kyiv.js';
 import { answer, webhookSecret } from '../src/bot.js';
 
@@ -75,9 +75,23 @@ test('stats add up apps, classes and devices', async () => {
   assert.equal(seen[0].auth, 'Bearer tok');
   assert.ok(seen[0].url.includes('/accounts/acc/analytics_engine/sql'));
   const text = report('Вчора, 16.12', s, 1);
-  assert.match(text, /мапа: 4 годинн\. · 903 запитів/);
+  assert.match(text, /мапа: 4 годинники · 903 запити/);
+  assert.match(text, /Разом 1 233 запити/);
   assert.match(text, /1,2% безкоштовного ліміту|1.2% безкоштовного ліміту/);
   assert.match(text, /Помилки сервера: 3/);
+});
+
+test('Ukrainian plurals', () => {
+  const w = ['запит', 'запити', 'запитів'];
+  assert.deepEqual([1, 2, 5, 11, 12, 21, 22, 25, 111, 1234].map((n) => plural(n, w)),
+    ['1 запит', '2 запити', '5 запитів', '11 запитів', '12 запитів', '21 запит', '22 запити', '25 запитів', '111 запитів', '1 234 запити']);
+});
+
+test('today shows the time it was asked', async () => {
+  const env = { TG_CHAT: '42', CF_ACCOUNT_ID: 'a', CF_API_TOKEN: 't' };
+  const f = sqlApi([{ app: 'map', cls: '2xx', n: 1 }], []);
+  const t = await answer(env, { message: { chat: { id: 42 }, text: '/today' } }, Date.UTC(2026, 11, 18, 0, 14), f);
+  assert.match(t, /Сьогодні, 18\.12, станом на 02:14\nмапа: 1 запит\n/);
 });
 
 test('no token: a clear error instead of a crash', async () => {

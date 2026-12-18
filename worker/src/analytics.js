@@ -81,6 +81,15 @@ export async function stats(env, fromMs, toMs, fetchFn = fetch) {
 }
 
 const fmt = (n) => Math.round(n).toLocaleString('uk-UA').replace(/\s/g, ' ');
+
+/** Ukrainian plural: plural(3, ['запит', 'запити', 'запитів']) → "3 запити" */
+export function plural(n, [one, few, many]) {
+  const k = Math.abs(Math.round(n));
+  const word = k % 10 === 1 && k % 100 !== 11 ? one : k % 10 >= 2 && k % 10 <= 4 && (k % 100 < 12 || k % 100 > 14) ? few : many;
+  return `${fmt(n)} ${word}`;
+}
+const REQ = ['запит', 'запити', 'запитів'];
+const WATCH = ['годинник', 'годинники', 'годинників'];
 const APP_NAMES = { map: 'мапа', field: 'поле', '?': 'старі версії' };
 
 /** Telegram text for one period. `days` = length, for the share of the free daily limit. */
@@ -90,11 +99,11 @@ export function report(title, s, days = 1) {
   if (s.total === 0) lines.push('Запитів не було.');
   for (const a of order) {
     const { req, dev } = s.apps[a];
-    lines.push(`${APP_NAMES[a]}: ${dev ? fmt(dev) + ' годинн. · ' : ''}${fmt(req)} запитів`);
+    lines.push(`${APP_NAMES[a]}: ${dev ? plural(dev, WATCH) + ' · ' : ''}${plural(req, REQ)}`);
   }
   if (s.total > 0) {
     const perDay = s.total / days;
-    lines.push(`Разом ${fmt(s.total)} запитів` + (days > 1 ? ` (${fmt(perDay)}/добу)` : '') +
+    lines.push(`Разом ${plural(s.total, REQ)}` + (days > 1 ? ` (${fmt(perDay)}/добу)` : '') +
       ` · ${Math.round((perDay / FREE_REQUESTS_PER_DAY) * 1000) / 10}% безкоштовного ліміту`);
     lines.push(`Помилки сервера: ${fmt(s.err5)} · відмови (4xx): ${fmt(s.err4)}`);
   }

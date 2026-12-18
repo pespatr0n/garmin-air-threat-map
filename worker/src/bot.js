@@ -48,7 +48,7 @@ export async function answer(env, update, now = Date.now(), fetchFn = fetch) {
   const today = kyiv.startOfDay(now);
   switch (cmd) {
     case 'today':
-      return period(`Сьогодні, ${kyiv.label(now)} (до ${String(kyiv.hour(now)).padStart(2, '0')}:00+)`, today, now, 1);
+      return period(`Сьогодні, ${kyiv.label(now)}, станом на ${clock(now)}`, today, now, 1);
     case 'yesterday': {
       const from = kyiv.startOfDay(now, 1);
       return period(`Вчора, ${kyiv.label(from)}`, from, today, 1);
