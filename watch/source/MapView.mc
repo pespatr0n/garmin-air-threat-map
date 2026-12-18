@@ -221,9 +221,10 @@ class MapView extends WatchUi.View {
         var col = appr ? Graphics.COLOR_RED : Kinds.color(k);
         var txt = Kinds.name(k) + " " + (t[6] as Float).toNumber() + " км " + compass(t[1] as Float, t[2] as Float);
         text(dc, txt, fsHead, y, col, true);
-        if (appr) {
-            text(dc, "летить до вас", fsSmall, y + h * 6 / 100, col, false);
-        }
+        // the position is where it was seen, not where it is now: say how old it is
+        var a = t[8] as Number;
+        var seen = a < 60 ? "бачили щойно" : "бачили " + Threats.age(a) + " тому";
+        text(dc, appr ? "летить до вас · " + seen : seen, fsSmall, y + h * 6 / 100, appr ? col : 0xAAAAAA, false);
     }
 
     // one centred line that fits the round screen at its height: shrinks, then scrolls.

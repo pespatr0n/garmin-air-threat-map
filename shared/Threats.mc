@@ -8,29 +8,23 @@ import Toybox.Lang;
 import Toybox.Math;
 
 module Threats {
-    const MAX_EXTRAPOLATE_S = 600;   // don't dead-reckon further than 10 min
+    const COURSE_MAX_S = 600;        // the field's dashed course line stops at 10 min of flight
     const APPROACH_DEG = 35;         // heading within ±35° of the bearing to the user = "flying at you"
 
     function kx(lat0 as Float) as Float { return 1113.2 * Math.cos(Math.toRadians(lat0)); }
 
-    // [kind, dx, dy, heading, count, flags, distKm, approaching], dx/dy in 0.1 km from the user
+    // Targets stay where they were last reported: a drone near a city circles and turns, so
+    // a position moved along an old course would be a guess shown as a fact.
+    // [kind, dx, dy, heading, count, flags, distKm, approaching, ageS, speedKmh],
+    // dx/dy in 0.1 km from the user, ageS = seconds since that position was reported
     function project(g as Array?, tLat as Float, tLon as Float, lat as Float, lon as Float, sinceS as Float) as Array {
         var out = [];
         if (g == null) { return out; }
         var ux = (lon - tLon) * kx(tLat), uy = (lat - tLat) * 1105.7;
         for (var i = 0; i < g.size(); i++) {
             var t = g[i] as Array<Number>;
-            var x = t[1].toFloat(), y = t[2].toFloat();
-            var h = t[3], spd = t[4];
-            if (h >= 0 && spd > 0) {
-                var e = t[6] + sinceS;
-                if (e > MAX_EXTRAPOLATE_S) { e = MAX_EXTRAPOLATE_S; }
-                var dd = spd * e / 360.0; // km/h * s → 0.1 km
-                var a = Math.toRadians(h);
-                x += dd * Math.sin(a);
-                y += dd * Math.cos(a);
-            }
-            var dx = x - ux, dy = y - uy;
+            var h = t[3];
+            var dx = t[1].toFloat() - ux, dy = t[2].toFloat() - uy;
             var dist = Math.sqrt(dx * dx + dy * dy) / 10.0;
             var appr = false;
             if (h >= 0) {
@@ -39,9 +33,26 @@ module Threats {
                 if (diff > 180) { diff = 360 - diff; }
                 appr = diff < APPROACH_DEG;
             }
-            out.add([t[0], dx, dy, h, t[5], t[8], dist, appr]);
+            out.add([t[0], dx, dy, h, t[5], t[8], dist, appr, t[6] + sinceS.toNumber(), t[4]]);
         }
         return out;
+    }
+
+    // how far (0.1 km) the target could have flown along its course since it was reported,
+    // at most COURSE_MAX_S; 0 without a course. For drawing only.
+    function courseLen(t as Array) as Float {
+        var h = t[3] as Number, spd = t[9] as Number;
+        if (h < 0 || spd <= 0) { return 0.0; }
+        var e = t[8] as Number;
+        if (e > COURSE_MAX_S) { e = COURSE_MAX_S; }
+        return spd * e / 360.0;
+    }
+
+    // age of a report: "щойно", "3 хв", "2 год"
+    function age(s as Number) as String {
+        if (s < 60) { return "щойно"; }
+        if (s < 3600) { return (s / 60) + " хв"; }
+        return (s / 3600) + " год";
     }
 
     // nearest confirmed target (ignores weak, advisory and area-only)

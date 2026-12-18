@@ -28,7 +28,7 @@ class FieldView extends WatchUi.DataField {
     var hereLevel = 0;      // alert where you are: 0 none, 1 yellow, 2 red
     var err = 0;
 
-    var ts = [] as Array;     // projected targets, refreshed in compute()
+    var ts = [] as Array;     // targets where last reported, refreshed in compute()
     var near = null as Array?;
     var danger = false;       // something is flying at you within alertKm
     var lastVibeMs = -1000000;
@@ -149,7 +149,7 @@ class FieldView extends WatchUi.DataField {
         if (near == null) { return "Поруч цілей немає"; }
         var t = near as Array;
         return Kinds.name(t[0] as Number) + " " + (t[6] as Float).toNumber() + " км "
-            + Threats.compass(t[1] as Float, t[2] as Float);
+            + Threats.compass(t[1] as Float, t[2] as Float) + " · " + Threats.age(t[8] as Number);
     }
 
     private function nearColor() as Number {
@@ -202,6 +202,7 @@ class FieldView extends WatchUi.DataField {
             var x = cx + ((t[1] as Float) * s).toNumber();
             var y = cy - ((t[2] as Float) * s).toNumber();
             if ((x - cx) * (x - cx) + (y - cy) * (y - cy) > (R + 6) * (R + 6)) { continue; }
+            dashCourse(dc, t, x, y, s, cx, cy, R);
             Icons.target(dc, x, y, t[0] as Number, t[3] as Number, t[5] as Number, t[4] as Number,
                          t[7] as Boolean, fSmall);
         }
@@ -213,6 +214,28 @@ class FieldView extends WatchUi.DataField {
         }
         line(dc, Cities.near(loc.lat, loc.lon), fsSmall, h * 855 / 1000, placeColor());
         line(dc, ageText() + " · " + srcText(), fsSmall, h * 905 / 1000, err != 0 ? 0xFF9900 : 0x808080);
+    }
+
+    // Where the target could be by now if it flew straight on: a dashed line from the point
+    // where it was seen, growing every second until the next report. Only a hint, never a
+    // position: distance, direction and the buzz all use the reported point.
+    private function dashCourse(dc as Graphics.Dc, t as Array, x as Number, y as Number, s as Float,
+                                cx as Number, cy as Number, R as Number) as Void {
+        var len = Threats.courseLen(t) * s;   // px
+        if (len < 4) { return; }
+        var a = Math.toRadians(t[3] as Number);
+        var ux = Math.sin(a), uy = -Math.cos(a);
+        var col = (t[7] as Boolean) ? Graphics.COLOR_RED : Kinds.color(t[0] as Number);
+        dc.setColor(col, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(2);
+        var r2 = (R + 6) * (R + 6);
+        for (var d = 6.0; d < len; d += 8.0) {
+            var e = d + 4.0 < len ? d + 4.0 : len;
+            var x1 = x + ux * d, y1 = y + uy * d, x2 = x + ux * e, y2 = y + uy * e;
+            if ((x2 - cx) * (x2 - cx) + (y2 - cy) * (y2 - cy) > r2) { break; }
+            dc.drawLine(x1.toNumber(), y1.toNumber(), x2.toNumber(), y2.toNumber());
+        }
+        dc.setPenWidth(1);
     }
 
     // ---- small field: two lines of text ----

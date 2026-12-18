@@ -325,8 +325,8 @@ class Model {
     }
 
     /**
-     * Current targets relative to the user, with dead reckoning.
-     * item: [kind, dx, dy (0.1 km), heading, count, flags, distKm, approaching]
+     * Current targets relative to the user, where they were last reported (not moved).
+     * item: [kind, dx, dy (0.1 km), heading, count, flags, distKm, approaching, ageS, speedKmh]
      */
     function targets() as Array {
         return Threats.project(threats, tLat, tLon, lat, lon, (System.getTimer() - threatsRecvMs) / 1000.0);

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Zaiats Andrii
 //
 // Data field for any activity (run, ride, walk, hike…). Garmin lets a data field fetch from the web only from a
-// background service, at most every 5 minutes; between fetches targets are moved along their course.
+// background service, at most every 5 minutes; between fetches a dashed line shows where a target could have flown.
 import Toybox.Application;
 import Toybox.Application.Storage;
 import Toybox.Background;
